@@ -53,7 +53,7 @@ function getToolTipforItem($item)
     }
     $res = Html::showToolTip(
         RichText::getEnhancedHtml($toolTip),
-        ['display' => false]
+        ['display' => true]
     );
     return $res;
 }
