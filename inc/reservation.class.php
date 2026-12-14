@@ -55,7 +55,7 @@ class PluginReservationReservation extends CommonDBTM
         global $DB;
 
         $res = [];
-        $reservation_table = getTableForItemType('reservation');
+        $reservation_table = getTableForItemType(Reservation::class);
         $plugin_table = getTableForItemType(__CLASS__);
 
         $criteria = [

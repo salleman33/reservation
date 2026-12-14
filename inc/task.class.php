@@ -86,7 +86,11 @@ class PluginReservationTask extends CommonDBTM
         $since = date("Y-m-d H:i:s", $time - $timeout);
         $task->log("Since : " . $since);
 
-        $reservations_list = PluginReservationReservation::getAllReservations(["`begin` <= '" . $since . "'", 'effectivedate is null', 'checkindate is null']);
+        $reservations_list = PluginReservationReservation::getAllReservations([
+            ['begin' => ['<=', $since]],
+            ['effectivedate' => null],
+            ['checkindate' => null],
+        ]);
         foreach ($reservations_list as $res) {
             $reservation = new Reservation();
             $reservation->getFromDB($res['reservations_id']);
@@ -126,7 +130,10 @@ class PluginReservationTask extends CommonDBTM
         $end = date("Y-m-d H:i:s", $time + $delay);
         $task->log(sprintf(__('Until : %1$s', 'reservation'), $end));
 
-        $reservations_list = PluginReservationReservation::getAllReservations(["`end` <= '" . $end . "'", 'effectivedate is null']);
+        $reservations_list = PluginReservationReservation::getAllReservations([
+            ['end' => ['<=', $end]],
+            ['effectivedate' => null],
+        ]);
 
         foreach ($reservations_list as $res) {
             // bug with GLPI 9.4 ?
@@ -142,10 +149,11 @@ class PluginReservationTask extends CommonDBTM
             $reservationitems = $reservation->getConnexityItem('reservationitem', 'reservationitems_id');
             $item = $reservationitems->getConnexityItem($reservationitems->fields['itemtype'], 'items_id');
 
-            $conflict_reservations = PluginReservationReservation::getAllReservations(["`begin` >= '" . $reservation->fields['end'] . "'",
-                "`begin` <= '" . $end . "'",
-                "effectivedate is null",
-                "reservationitems_id = " . $res['reservationitems_id'],
+            $conflict_reservations = PluginReservationReservation::getAllReservations([
+                ['begin' => ['>=', $reservation->fields['end']]],
+                ['begin' => ['<=', $end]],
+                ['effectivedate' => null],
+                ['reservationitems_id' => $res['reservationitems_id']],
             ]);
 
             $query = "UPDATE `glpi_reservations`
@@ -255,7 +263,10 @@ class PluginReservationTask extends CommonDBTM
             $task->log("setlocale failed");
         }
 
-        $reservations_list = PluginReservationReservation::getAllReservations(["`baselinedate` < '" . $now . "'", 'effectivedate is null']);
+        $reservations_list = PluginReservationReservation::getAllReservations([
+            ['baselinedate' => ['<', $now]],
+            ['effectivedate' => null],
+        ]);
 
         foreach ($reservations_list as $reservation) {
             $resObj = new Reservation();
