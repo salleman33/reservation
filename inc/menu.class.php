@@ -721,12 +721,19 @@ class PluginReservationMenu extends CommonGLPI
 
         $plugin_config = new PluginReservationConfig();
         $custom_categories = $plugin_config->getConfigurationValue("custom_categories", 0);
+        $filter_selections = PluginReservationFilter::visibleSelections(
+            PluginReservationFilter::resolveSelections(
+                PluginReservationFilter::getEnabled(),
+                $_SESSION['glpi_plugin_reservation_filters'] ?? [],
+                []
+            )
+        );
 
         if ($custom_categories) {
-            $available_reservationsitem = PluginReservationCategory::getReservationItems($begin, $end, true);
+            $available_reservationsitem = PluginReservationCategory::getReservationItems($begin, $end, true, ['availability_filters' => $filter_selections]);
             self::displayItemsInCustomCategories($available_reservationsitem);
         } else {
-            $available_reservationsitem = PluginReservationReservation::getAvailablesItems($begin, $end);
+            $available_reservationsitem = PluginReservationReservation::getAvailablesItems($begin, $end, $filter_selections);
             self::displayItemsInTypesCategories($available_reservationsitem);
         }
 

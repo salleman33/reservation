@@ -31,6 +31,7 @@
     <div class="asset mb-3">
         <form action="{{ 'PluginReservationMenu'|itemtype_search_path }}" method="post">
             <input type="hidden" name="_glpi_csrf_token" value="{{ csrf_token() }}"/>
+            <input type="hidden" name="reservation_filter_form" value="1"/>
             <div class="d-flex flex-wrap">
                 <div class="col-12 col-xxl-12 flex-column">
                     {{ inputs.submit('previousday', _x('button', 'Previous')) }}
@@ -49,9 +50,26 @@
                             display_emptychoice: true
                         }) }}
 
-                        {{ fields.dropdownField('Location', 'locations_id', default_location, __('Item location'), {
-                            entity: session('glpiactiveentities')
-                        }) }}
+                        {% if enabled_filters['locations_id'] %}
+                            {{ fields.dropdownField('Location', 'locations_id', filter_selections['locations_id'], __('Item location'), {
+                                multiple: true,
+                                entity: session('glpiactiveentities')
+                            }) }}
+                        {% endif %}
+
+                        {% if enabled_filters['groups_id'] %}
+                            {{ fields.dropdownField('Group', 'groups_id', filter_selections['groups_id'], __('Group'), {
+                                multiple: true,
+                                entity: session('glpiactiveentities')
+                            }) }}
+                        {% endif %}
+
+                        {% if enabled_filters['states_id'] %}
+                            {{ fields.dropdownField('State', 'states_id', filter_selections['states_id'], __('Status'), {
+                                multiple: true,
+                                entity: session('glpiactiveentities')
+                            }) }}
+                        {% endif %}
                     </div>
                     <div class="d-flex flex-row-reverse">
                         {{ inputs.submit('submit', _x('button', 'Search')) }}

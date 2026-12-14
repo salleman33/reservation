@@ -18,6 +18,86 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
 "X-Generator: Poedit 3.0.1\n"
 
+#: inc/config.class.php
+msgid "Availability filters"
+msgstr "Filtres de disponibilité"
+
+#: inc/config.class.php
+msgid "Enable location filter"
+msgstr "Activer le filtre par lieu"
+
+#: inc/config.class.php
+msgid "Default locations"
+msgstr "Lieux par défaut"
+
+#: inc/config.class.php
+msgid "Selected locations"
+msgstr "Lieux sélectionnés"
+
+#: inc/config.class.php
+msgid "Current user location"
+msgstr "Lieu de l'utilisateur courant"
+
+#: inc/config.class.php
+msgid "Items without a location"
+msgstr "Matériels sans lieu"
+
+#: inc/config.class.php
+msgid "Item types without a location field"
+msgstr "Types de matériel sans champ lieu"
+
+#: inc/config.class.php
+msgid "Enable group filter"
+msgstr "Activer le filtre par groupe"
+
+#: inc/config.class.php
+msgid "Default groups"
+msgstr "Groupes par défaut"
+
+#: inc/config.class.php
+msgid "No default"
+msgstr "Aucune valeur par défaut"
+
+#: inc/config.class.php
+msgid "Selected groups"
+msgstr "Groupes sélectionnés"
+
+#: inc/config.class.php
+msgid "Current user groups"
+msgstr "Groupes de l'utilisateur courant"
+
+#: inc/config.class.php
+msgid "Enable status filter"
+msgstr "Activer le filtre par statut"
+
+#: inc/config.class.php
+msgid "Default statuses"
+msgstr "Statuts par défaut"
+
+#: inc/config.class.php
+msgid "Items without an assigned group"
+msgstr "Matériels sans groupe attribué"
+
+#: inc/config.class.php
+msgid "Item types without a group field"
+msgstr "Types de matériel sans champ groupe"
+
+#: inc/config.class.php
+msgid "Items without a status"
+msgstr "Matériels sans statut"
+
+#: inc/config.class.php
+msgid "Item types without a status field"
+msgstr "Types de matériel sans champ statut"
+
+#: inc/config.class.php
+msgid "Discard"
+msgstr "Exclure"
+
+#: inc/config.class.php
+msgid "Always include"
+msgstr "Toujours inclure"
+
 #: inc/task.class.php:168
 #, php-format
 msgid "%1$s created a new reservation for the same item : %2$s"
