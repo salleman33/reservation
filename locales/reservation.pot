@@ -18,6 +18,86 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
 
+#: inc/config.class.php
+msgid "Availability filters"
+msgstr ""
+
+#: inc/config.class.php
+msgid "Enable location filter"
+msgstr ""
+
+#: inc/config.class.php
+msgid "Default locations"
+msgstr ""
+
+#: inc/config.class.php
+msgid "Selected locations"
+msgstr ""
+
+#: inc/config.class.php
+msgid "Current user location"
+msgstr ""
+
+#: inc/config.class.php
+msgid "Items without a location"
+msgstr ""
+
+#: inc/config.class.php
+msgid "Item types without a location field"
+msgstr ""
+
+#: inc/config.class.php
+msgid "Enable group filter"
+msgstr ""
+
+#: inc/config.class.php
+msgid "Default groups"
+msgstr ""
+
+#: inc/config.class.php
+msgid "No default"
+msgstr ""
+
+#: inc/config.class.php
+msgid "Selected groups"
+msgstr ""
+
+#: inc/config.class.php
+msgid "Current user groups"
+msgstr ""
+
+#: inc/config.class.php
+msgid "Enable status filter"
+msgstr ""
+
+#: inc/config.class.php
+msgid "Default statuses"
+msgstr ""
+
+#: inc/config.class.php
+msgid "Items without an assigned group"
+msgstr ""
+
+#: inc/config.class.php
+msgid "Item types without a group field"
+msgstr ""
+
+#: inc/config.class.php
+msgid "Items without a status"
+msgstr ""
+
+#: inc/config.class.php
+msgid "Item types without a status field"
+msgstr ""
+
+#: inc/config.class.php
+msgid "Discard"
+msgstr ""
+
+#: inc/config.class.php
+msgid "Always include"
+msgstr ""
+
 #: inc/task.class.php:168
 #, php-format
 msgid "%1$s created a new reservation for the same item : %2$s"

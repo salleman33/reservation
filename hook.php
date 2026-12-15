@@ -107,6 +107,17 @@ function plugin_reservation_install()
         $DB->doQuery($query, $DB->error());
     }
 
+    if (!$DB->tableExists('glpi_plugin_reservation_filterdefaults')) {
+        $query = "CREATE TABLE `glpi_plugin_reservation_filterdefaults` (
+                `id` int UNSIGNED NOT NULL AUTO_INCREMENT,
+                `filter_name` varchar(32) NOT NULL,
+                `items_id` int UNSIGNED NOT NULL,
+                PRIMARY KEY (`id`),
+                UNIQUE KEY `filter_value` (`filter_name`, `items_id`)
+                ) ENGINE=InnoDB DEFAULT CHARSET={$default_charset} COLLATE={$default_collation}";
+        $DB->doQuery($query, $DB->error());
+    }
+
     $cron = new CronTask();
 
     if ($cron->getFromDBbyName('PluginReservationTask', 'SurveilleResa')) { // plugin < 2.0.0
@@ -155,7 +166,7 @@ function plugin_reservation_install()
 function plugin_reservation_uninstall()
 {
     global $DB;
-    $tables = ["glpi_plugin_reservation_reservations", "glpi_plugin_reservation_configs", "glpi_plugin_reservation_categories", "glpi_plugin_reservation_categories_items"];
+    $tables = ["glpi_plugin_reservation_reservations", "glpi_plugin_reservation_configs", "glpi_plugin_reservation_categories", "glpi_plugin_reservation_categories_items", "glpi_plugin_reservation_filterdefaults"];
     foreach ($tables as $table) {
         $DB->doQuery("DROP TABLE IF EXISTS `$table`");
     }

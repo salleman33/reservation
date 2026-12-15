@@ -92,7 +92,7 @@ class PluginReservationReservation extends CommonDBTM
      * @param string $end the end date with "Y-m-d H:i:s"
      * @return array array of reservations items
      */
-    public static function getAvailablesItems($begin, $end)
+    public static function getAvailablesItems($begin, $end, array $filters = [])
     {
         global $DB, $CFG_GLPI;
 
@@ -112,6 +112,8 @@ class PluginReservationReservation extends CommonDBTM
             if ($item->isField('otherserial')) {
                 $otherserial = "$itemtable.otherserial AS otherserial";
             }
+            $has_location = $item->isField('locations_id');
+            $location = $has_location ? 'glpi_locations.id AS location' : new QueryExpression('NULL AS ' . $DB::quoteName('location'));
             $criteria = [
                 'SELECT' => [
                     'glpi_reservationitems.id',
@@ -119,7 +121,7 @@ class PluginReservationReservation extends CommonDBTM
                     "$itemtable.$itemname AS name",
                     "$itemtable.entities_id AS entities_id",
                     $otherserial,
-                    'glpi_locations.id AS location',
+                    $location,
                     'glpi_reservationitems.items_id AS items_id',
                 ],
                 'FROM'   => ReservationItem::getTable(),
@@ -135,14 +137,6 @@ class PluginReservationReservation extends CommonDBTM
                         ],
                     ],
                 ],
-                'LEFT JOIN'    =>  [
-                    'glpi_locations'  => [
-                        'ON'  => [
-                            $itemtable        => 'locations_id',
-                            'glpi_locations'  => 'id',
-                        ],
-                    ],
-                ],
                 'WHERE'        => [
                     'glpi_reservationitems.is_active'   => 1,
                     "$itemtable.is_deleted"             => 0,
@@ -152,6 +146,14 @@ class PluginReservationReservation extends CommonDBTM
                     "$itemtable.$itemname",
                 ],
             ];
+            if ($has_location) {
+                $criteria['LEFT JOIN']['glpi_locations'] = [
+                    'ON' => [
+                        $itemtable => 'locations_id',
+                        'glpi_locations' => 'id',
+                    ],
+                ];
+            }
             $criteria['LEFT JOIN']['glpi_reservations'] = [
                 'ON'  => [
                     'glpi_reservationitems' => 'id',
@@ -182,11 +184,8 @@ class PluginReservationReservation extends CommonDBTM
                 }
             }
 
-            // Filter locations if location was provided/submitted
-            if ((int) ($_POST['locations_id'] ?? 0) > 0) {
-                $criteria['WHERE'][] = [
-                    'glpi_locations.id' => getSonsOf('glpi_locations', (int) $_POST['locations_id']),
-                ];
+            if (!PluginReservationFilter::applyCriteria($criteria, $item, $itemtable, $filters)) {
+                continue;
             }
 
             $iterator = $DB->request($criteria);

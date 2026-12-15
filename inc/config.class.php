@@ -389,6 +389,107 @@ class PluginReservationConfig extends CommonDBTM
             echo "</tr>";
         }
         echo "</table>";
+
+        echo "<table class='tab_cadre_fixe' cellpadding='2'>";
+        echo '<tr><th>' . __('Availability filters', 'reservation') . '</th></tr>';
+        echo "<input type='hidden' name='reservation_filter_config' value='1'>";
+
+        $location_filter = $this->getConfigurationValue('filter_locations_enabled', 1);
+        echo '<tr class="tab_bg_2"><td>';
+        echo "<input type='hidden' name='filter_locations_enabled' value='0'>";
+        echo "<input type='checkbox' name='filter_locations_enabled' value='1' " . ($location_filter ? 'checked' : '') . '> ';
+        echo __('Enable location filter', 'reservation') . '</td></tr>';
+
+        $location_mode = $this->getConfigurationValue('filter_locations_default', 'user_location');
+        echo '<tr class="tab_bg_2"><td>' . __('Default locations', 'reservation') . ' : ';
+        Dropdown::showFromArray('filter_locations_default', [
+            'none' => __('No default', 'reservation'),
+            'fixed' => __('Selected locations', 'reservation'),
+            'user_location' => __('Current user location', 'reservation'),
+        ], ['value' => $location_mode]);
+        echo '</td></tr>';
+        echo '<tr class="tab_bg_2"><td>' . __('Selected locations', 'reservation') . ' : ';
+        Dropdown::show('Location', [
+            'name' => 'filter_default_locations[]',
+            'multiple' => true,
+            'values' => PluginReservationFilter::getDefaultIds('locations_id'),
+            'entity' => $_SESSION['glpiactiveentities'],
+        ]);
+        echo '</td></tr>';
+
+        foreach ([
+            'filter_locations_unset' => __('Items without a location', 'reservation'),
+            'filter_locations_missing' => __('Item types without a location field', 'reservation'),
+        ] as $name => $label) {
+            echo '<tr class="tab_bg_2"><td>' . $label . ' : ';
+            Dropdown::showFromArray($name, [
+                'exclude' => __('Discard', 'reservation'),
+                'include' => __('Always include', 'reservation'),
+            ], ['value' => $this->getConfigurationValue($name, 'exclude')]);
+            echo '</td></tr>';
+        }
+
+        $group_filter = $this->getConfigurationValue('filter_groups_enabled', 0);
+        echo '<tr class="tab_bg_2"><td>';
+        echo "<input type='hidden' name='filter_groups_enabled' value='0'>";
+        echo "<input type='checkbox' name='filter_groups_enabled' value='1' " . ($group_filter ? 'checked' : '') . '> ';
+        echo __('Enable group filter', 'reservation') . '</td></tr>';
+
+        $group_mode = $this->getConfigurationValue('filter_groups_default', 'none');
+        echo '<tr class="tab_bg_2"><td>' . __('Default groups', 'reservation') . ' : ';
+        Dropdown::showFromArray('filter_groups_default', [
+            'none' => __('No default', 'reservation'),
+            'fixed' => __('Selected groups', 'reservation'),
+            'user_groups' => __('Current user groups', 'reservation'),
+        ], ['value' => $group_mode]);
+        echo '</td></tr>';
+        echo '<tr class="tab_bg_2"><td>' . __('Selected groups', 'reservation') . ' : ';
+        Dropdown::show('Group', [
+            'name' => 'filter_default_groups[]',
+            'multiple' => true,
+            'values' => PluginReservationFilter::getDefaultIds('groups_id'),
+            'entity' => $_SESSION['glpiactiveentities'],
+        ]);
+        echo '</td></tr>';
+
+        foreach ([
+            'filter_groups_unset' => __('Items without an assigned group', 'reservation'),
+            'filter_groups_missing' => __('Item types without a group field', 'reservation'),
+        ] as $name => $label) {
+            echo '<tr class="tab_bg_2"><td>' . $label . ' : ';
+            Dropdown::showFromArray($name, [
+                'exclude' => __('Discard', 'reservation'),
+                'include' => __('Always include', 'reservation'),
+            ], ['value' => $this->getConfigurationValue($name, 'exclude')]);
+            echo '</td></tr>';
+        }
+
+        $status_filter = $this->getConfigurationValue('filter_states_enabled', 0);
+        echo '<tr class="tab_bg_2"><td>';
+        echo "<input type='hidden' name='filter_states_enabled' value='0'>";
+        echo "<input type='checkbox' name='filter_states_enabled' value='1' " . ($status_filter ? 'checked' : '') . '> ';
+        echo __('Enable status filter', 'reservation') . '</td></tr>';
+        echo '<tr class="tab_bg_2"><td>' . __('Default statuses', 'reservation') . ' : ';
+        Dropdown::show('State', [
+            'name' => 'filter_default_states[]',
+            'multiple' => true,
+            'values' => PluginReservationFilter::getDefaultIds('states_id'),
+            'entity' => $_SESSION['glpiactiveentities'],
+        ]);
+        echo '</td></tr>';
+        foreach ([
+            'filter_states_unset' => __('Items without a status', 'reservation'),
+            'filter_states_missing' => __('Item types without a status field', 'reservation'),
+        ] as $name => $label) {
+            echo '<tr class="tab_bg_2"><td>' . $label . ' : ';
+            Dropdown::showFromArray($name, [
+                'exclude' => __('Discard', 'reservation'),
+                'include' => __('Always include', 'reservation'),
+            ], ['value' => $this->getConfigurationValue($name, 'exclude')]);
+            echo '</td></tr>';
+        }
+        echo '</table>';
+
         echo "<input class=\"submit\" type=\"submit\" value='" . _sx('button', 'Save') . "'>";
         echo "</div>";
     }
