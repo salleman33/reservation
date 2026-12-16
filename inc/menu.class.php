@@ -16,6 +16,10 @@ function getToolTipforItem($item)
         return;
     }
 
+    if (!($item instanceof CommonDBTM) || (int) ($item->fields['id'] ?? 0) <= 0 || !$item->can($item->getID(), READ)) {
+        return;
+    }
+
     $show_comment = $config->getConfigurationValue("comment");
 
     $show_location = $config->getConfigurationValue("location");
@@ -32,7 +36,7 @@ function getToolTipforItem($item)
         $location = getLocationFromItem($item);
         $toolTip .= "<br><b>" . __('Location') . " : </b>" . $location;
     }
-    if ($show_group && $item->isField('groups_id')) {
+    if ($show_group && !empty($item->fields['groups_id'])) {
         $group_name = getGroupFromItem($item);
         $toolTip .= "<br><b>" . __('Group') . " : </b>" . $group_name;
     }
@@ -60,10 +64,15 @@ function getToolTipforItem($item)
 
 function getGroupFromItem($item)
 {
-    $group_id = $item->fields["groups_id"];
-    $group_tmp = new Group();
-    $group_tmp->getFromDB($group_id);
-    return $group_tmp->getName();
+    $group_ids = (array) $item->fields['groups_id'];
+    $group_names = [];
+    foreach ($group_ids as $group_id) {
+        $group_name = Dropdown::getDropdownName('glpi_groups', $group_id);
+        if ($group_name !== '') {
+            $group_names[] = htmlescape($group_name);
+        }
+    }
+    return implode(', ', $group_names);
 }
 
 function getLocationFromItem($item)
