@@ -309,9 +309,10 @@ class PluginReservationMenu extends CommonGLPI
         $begin = $form_dates["begin"];
         $end = $form_dates["end"];
 
-        $filters = ["'" . $begin . "' < `end`"];
         $filters = [
-                'end' => ['>', $begin]
+            'AND' => [
+                'end' => ['>', $begin],
+            ],
         ];
         $list = PluginReservationReservation::getAllReservations($filters);
         $ReservationsByUser = self::arrayGroupBy($list, 'users_id');
