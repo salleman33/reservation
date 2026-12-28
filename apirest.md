@@ -31,9 +31,14 @@ The user needs the same rights on reservations as in the plugin pages:
 
 Only the items of the entities that the user can access are returned.
 
-Errors are returned as `["ERROR_CODE", "message"]`, with one of these HTTP codes:
+Errors are returned as `["ERROR_CODE", "message"]`, with two exceptions:
 
-* 400 (Bad Request): missing or invalid parameter, missing token, wrong HTTP method, disabled feature.
+* a wrong HTTP method returns a string: `"Use GET request !"` or `"Use PUT request !"`;
+* a checkin or a checkout that fails returns the id of the reservation and the reason: `{"128": false, "message": "error in glpi !"}`. The HTTP code is then 404 for a checkin and 200 for a checkout, so check the value and not only the code.
+
+The HTTP codes are:
+
+* 400 (Bad Request): missing or invalid parameter, missing token, wrong HTTP method, unknown resource, disabled feature.
 * 401 (Unauthorized): invalid credentials or session token.
 * 403 (Forbidden): the user does not have the needed rights.
 * 404 (Not Found): no matching reservation or item.
@@ -130,8 +135,8 @@ $ curl -X PUT \
 * **Description**: Get the items reserved by a user, for the reservations included in a period.
 * **Method**: GET
 * **Parameters**: (query string)
-  * *begin*: begin date, with the `Y-m-d H:i:s` format. Mandatory.
-  * *end*: end date, with the `Y-m-d H:i:s` format. Mandatory.
+  * *begin*: begin date, with the `Y-m-d H:i:s` format (the time and the seconds are optional). Mandatory.
+  * *end*: end date, with the `Y-m-d H:i:s` format (the time and the seconds are optional). Mandatory.
   * *user*: unique identifier of the user. Mandatory.
 
 Example usage (CURL):
@@ -175,8 +180,8 @@ $ curl -X GET \
 * **Description**: Get the items available on a period, with their custom category.
 * **Method**: GET
 * **Parameters**: (query string)
-  * *begin*: begin date, with the `Y-m-d H:i:s` format. Mandatory.
-  * *end*: end date, with the `Y-m-d H:i:s` format. Mandatory.
+  * *begin*: begin date, with the `Y-m-d H:i:s` format (the time and the seconds are optional). Mandatory.
+  * *end*: end date, with the `Y-m-d H:i:s` format (the time and the seconds are optional). Mandatory.
 * **Requires**: the custom categories, enabled in the plugin configuration.
 
 Example usage (CURL):

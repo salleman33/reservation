@@ -446,6 +446,18 @@ msgstr "pour les reservations faites jusqu'à (en minutes)"
 msgid "no conflict reservation !"
 msgstr "Supprimer la réservation en conflit"
 
+#: inc/category.class.php
+msgid "This category does not exist anymore, nothing has been saved"
+msgstr "Cette catégorie n'existe plus, rien n'a été enregistré"
+
+#: inc/category.class.php
+msgid ""
+"Some items have been assigned to another category in the meantime, they have "
+"not been moved"
+msgstr ""
+"Des matériels ont été affectés à une autre catégorie entre-temps, ils n'ont "
+"pas été déplacés"
+
 #~ msgid "Drag and drop items on a custom category :"
 #~ msgstr "Glisser et déposer les objets dans une catégorie personnalisée"
 

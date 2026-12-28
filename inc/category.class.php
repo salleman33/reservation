@@ -232,11 +232,18 @@ class PluginReservationCategory extends CommonDBTM
                 $result[] = array_merge($row, ['itemtype' => $itemtype]);
             }
         }
-
-        // items of a category follow the order chosen in the configuration, other items keep their order
-        usort($result, fn($a, $b) => ($a['items_priority'] ?? PHP_INT_MAX) <=> ($b['items_priority'] ?? PHP_INT_MAX));
-
         return $result;
+    }
+
+    /**
+     * Sort the items of a category in the order chosen in the configuration
+     *
+     * @param array $items items of a single category, from getReservationItems()
+     */
+    public static function sortItemsByPriority(array $items): array
+    {
+        usort($items, fn($a, $b) => $a['items_priority'] <=> $b['items_priority']);
+        return $items;
     }
 
     /**
@@ -275,59 +282,69 @@ class PluginReservationCategory extends CommonDBTM
 
     /**
      * Apply config of items in custom categories defined in $_POST
+     *
+     * The form may have been loaded before another change: only the items that the user took out
+     * of the category are removed from it, and items of other categories are left untouched.
      */
     public function applyCategoryItem($POST)
     {
         global $DB;
-        $category = $_POST['configCategoryItems'];
-        $items_list = [];
-        $available_list = [];
 
-        foreach ($POST as $key => $val) {
-            if (preg_match('/^option_selectedItems_([0-9]+)$/', $key, $match)) {
-                array_push($items_list, $match[1]);
-            }
-            if (preg_match('/^option_availableItems_([0-9]+)$/', $key, $match)) {
-                array_push($available_list, $match[1]);
-            }
+        if (!$this->getFromDBByCrit(['name' => $POST['configCategoryItems']])) {
+            Session::addMessageAfterRedirect(
+                __s('This category does not exist anymore, nothing has been saved', 'reservation'),
+                false,
+                ERROR
+            );
+            return;
         }
 
-        $this->getFromDBByCrit(['name' => $category]);
-        $items = new PluginReservationCategory_Item();
-        $items_table = $items->getTable();
-        for ($i = 0; $i < count($items_list); ++$i) {
-            if ($items->getFromDBByCrit(['reservationitems_id' => $items_list[$i]])) {
-                $DB->update(
-                    $items_table,
-                    [
-                        'categories_id' => $this->getId(),
-                        'priority' => $i + 1,
-                    ],
-                    [
-                        'reservationitems_id' => $items_list[$i],
-                    ]
-                );
-            } else {
+        $selected_items = [];
+        foreach (array_keys($POST) as $key) {
+            if (preg_match('/^option_selectedItems_([0-9]+)$/', $key, $match)) {
+                $selected_items[] = (int) $match[1];
+            }
+        }
+        $previous_items = array_map('intval', $POST['previous_items'] ?? []);
+
+        $items_table = PluginReservationCategory_Item::getTable();
+
+        $removed_items = array_diff($previous_items, $selected_items);
+        if ($removed_items !== []) {
+            $DB->delete(
+                $items_table,
+                [
+                    'categories_id' => $this->getID(),
+                    'reservationitems_id' => $removed_items,
+                ]
+            );
+        }
+
+        $has_conflict = false;
+        foreach ($selected_items as $index => $reservationitems_id) {
+            $item = new PluginReservationCategory_Item();
+            if (!$item->getFromDBByCrit(['reservationitems_id' => $reservationitems_id])) {
                 $DB->insert(
                     $items_table,
                     [
-                        'categories_id' => $this->getId(),
-                        'reservationitems_id' => $items_list[$i],
-                        'priority' => $i + 1,
+                        'categories_id' => $this->getID(),
+                        'reservationitems_id' => $reservationitems_id,
+                        'priority' => $index + 1,
                     ]
                 );
+            } elseif ($item->fields['categories_id'] == $this->getID()) {
+                $DB->update($items_table, ['priority' => $index + 1], ['id' => $item->getID()]);
+            } else {
+                $has_conflict = true;
             }
         }
 
-        for ($i = 0; $i < count($available_list); ++$i) {
-            if ($items->getFromDBByCrit(['reservationitems_id' => $available_list[$i]])) {
-                $DB->delete(
-                    $items_table,
-                    [
-                        'reservationitems_id' => $available_list[$i],
-                    ]
-                );
-            }
+        if ($has_conflict) {
+            Session::addMessageAfterRedirect(
+                __s('Some items have been assigned to another category in the meantime, they have not been moved', 'reservation'),
+                false,
+                WARNING
+            );
         }
     }
 }

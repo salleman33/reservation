@@ -1,6 +1,8 @@
 # Git ref (branch or tag) to package, e.g. make archives REF=v3.2.0
 REF ?= master
 
+.DEFAULT_GOAL := archives
+
 # "locales" is also a directory
 .PHONY: locales
 

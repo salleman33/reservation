@@ -74,7 +74,7 @@ class PluginReservationConfig extends CommonDBTM
             'form_url' => $this->getFormURL(),
             'category' => $category,
             'available_items' => $available_items,
-            'selected_items' => $selected_items,
+            'selected_items' => PluginReservationCategory::sortItemsByPriority($selected_items),
         ]);
     }
 

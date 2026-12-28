@@ -604,7 +604,7 @@ class PluginReservationMenu extends CommonGLPI
                     }
                 );
                 if ($category_items !== []) {
-                    $categories[] = self::getCategory($category_name, $category_items);
+                    $categories[] = self::getCategory($category_name, PluginReservationCategory::sortItemsByPriority($category_items));
                 }
             }
         }

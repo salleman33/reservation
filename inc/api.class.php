@@ -25,7 +25,7 @@ class PluginReservationApi extends APIRest
 
         // GLPI serves this script through its own index.php, so PATH_INFO can't be used
         $path = (string) parse_url($this->request_uri, PHP_URL_PATH);
-        $path = preg_replace('#^.*?/apirest\.php#', '', $path);
+        $path = preg_replace('#^.*?/apirest\.php(/api(?=/))?#', '', $path);
         $this->url_elements = explode('/', trim($path, '/'));
         $resource = $this->url_elements[0];
         $is_inline_doc = $resource === '' || $resource === 'api';
@@ -36,6 +36,10 @@ class PluginReservationApi extends APIRest
 
         $this->retrieveSession();
         $this->initApi();
+
+        if (isset($this->parameters['session_write'])) {
+            $this->session_write = (bool) $this->parameters['session_write'];
+        }
 
         if ($is_inline_doc) {
             $this->inlineDocumentation(Plugin::getPhpDir('reservation', false) . '/apirest.md');
@@ -228,10 +232,14 @@ class PluginReservationApi extends APIRest
         }
 
         $id = $reservations[0]['reservations_id'];
-        if (PluginReservationReservation::checkinReservation($id)) {
-            $this->returnResponse([$id => true, 'message' => '']);
+        try {
+            $success = PluginReservationReservation::checkinReservation($id);
+            $message = $success ? '' : 'error in glpi !';
+        } catch (Exception $e) {
+            $success = false;
+            $message = $e->getMessage();
         }
-        $this->returnResponse([$id => false, 'message' => 'error in glpi !'], 404);
+        $this->returnResponse([$id => (bool) $success, 'message' => $message], $success ? 200 : 404);
     }
 
     private function checkoutReservation(): void
@@ -250,7 +258,11 @@ class PluginReservationApi extends APIRest
         }
 
         $id = $reservations[0]['reservations_id'];
-        PluginReservationReservation::checkoutReservation($id);
+        try {
+            PluginReservationReservation::checkoutReservation($id);
+        } catch (Exception $e) {
+            $this->returnResponse([$id => false, 'message' => $e->getMessage()]);
+        }
         $this->returnResponse([$id => true, 'message' => '']);
     }
 
@@ -374,19 +386,42 @@ class PluginReservationApi extends APIRest
     {
         $period = [];
         foreach (['begin', 'end'] as $name) {
-            $value = $this->parameters[$name] ?? null;
-            $date = is_string($value) ? DateTime::createFromFormat('Y-m-d H:i:s', $value) : false;
-            if ($date === false) {
+            $date = $this->parseDate($this->parameters[$name] ?? null);
+            if ($date === null) {
                 $this->missingParameterError($name);
             }
-            $period[] = $date->format('Y-m-d H:i:s');
+            $period[] = $date;
         }
         return $period;
     }
 
+    /**
+     * Parse a date, whose time and seconds are optional
+     */
+    private function parseDate(mixed $value): ?string
+    {
+        if (!is_string($value)) {
+            return null;
+        }
+        $value = str_replace('T', ' ', $value);
+        foreach (['Y-m-d H:i:s', 'Y-m-d H:i', 'Y-m-d'] as $format) {
+            try {
+                $date = DateTime::createFromFormat('!' . $format, $value);
+            } catch (ValueError) {
+                // the value contains NUL bytes
+                return null;
+            }
+            // dates such as 2026-02-31 are not valid
+            if ($date !== false && $date->format($format) === $value) {
+                return $date->format('Y-m-d H:i:s');
+            }
+        }
+        return null;
+    }
+
     private function missingParameterError(string $name): void
     {
-        $this->returnError(__('missing params') . ' : ' . $name, 400, 'ERROR_BAD_PARAMETER');
+        $this->returnError(__('missing params') . ' : ' . $name, 400, 'ERROR_METHOD_NOT_ALLOWED');
     }
 
     private function resourceNotFoundError(): void

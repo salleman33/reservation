@@ -1,5 +1,5 @@
 {# Case à cocher accompagnée d'un champ caché, pour que « 0 » soit envoyé quand elle est décochée #}
-{% macro checkbox(name, checked, label, toggle_id = '') %}
+{% macro checkbox(name, checked, label, toggle_id='') %}
     <input type="hidden" name="{{ name }}" value="0">
     <input type="checkbox" name="{{ name }}" value="1"
         {% if toggle_id %}onclick="afficher_cacher_simple('{{ toggle_id }}');"{% endif %}
@@ -7,7 +7,7 @@
     {{ label }}
 {% endmacro %}
 
-{% macro checkbox_row(name, checked, label, toggle_id = '', row_class = 'tab_bg_2') %}
+{% macro checkbox_row(name, checked, label, toggle_id='', row_class='tab_bg_2') %}
     <tr{% if row_class %} class="{{ row_class }}"{% endif %}>
         <td style="padding-left:20px;">{{ _self.checkbox(name, checked, label, toggle_id) }}</td>
     </tr>

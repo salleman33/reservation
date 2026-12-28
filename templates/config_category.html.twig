@@ -21,20 +21,21 @@
     <div class="center">
         <script>
             $('#formPluginReservationConfigs').submit(function() {
-                // available items are sent too, so that those taken out of the category are removed from it
-                for (const list of ['selectedItems', 'availableItems']) {
-                    for (const item of document.getElementById('select_' + list).options) {
-                        $('<input />').attr('type', 'hidden')
-                            .attr('name', 'option_' + list + '_' + item.value)
-                            .attr('value', item.value)
-                            .appendTo('#formPluginReservationConfigs');
-                    }
+                for (const item of document.getElementById('select_selectedItems').options) {
+                    $('<input />').attr('type', 'hidden')
+                        .attr('name', 'option_selectedItems_' + item.value)
+                        .attr('value', item.value)
+                        .appendTo('#formPluginReservationConfigs');
                 }
                 return true;
             });
         </script>
         <h1>{{ category }}</h1>
         <input type="hidden" name="configCategoryItems" value="{{ category }}">
+        {# les matériels retirés sont ceux qui étaient dans la catégorie au chargement de la page #}
+        {% for item in selected_items %}
+            <input type="hidden" name="previous_items[]" value="{{ item.id }}">
+        {% endfor %}
         <table class="tab_cadre_fixe" cellpadding="2">
             <tr>
                 <th style="text-align: right;">{{ __('Available Items', 'reservation') }}</th>
