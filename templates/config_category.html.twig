@@ -6,61 +6,67 @@
  # available_items : matériels sans catégorie
  # selected_items  : matériels de la catégorie, par ordre d'affichage
  #}
-{% macro items_select(id, size, items) %}
-    <div id="div_{{ id }}">
-        <select id="select_{{ id }}" size="{{ size }}">
-            {% for item in items %}
-                <option value="{{ item.id }}">{{ item.name }}</option>
-            {% endfor %}
-        </select>
-    </div>
-{% endmacro %}
-{% set size = available_items|length + selected_items|length %}
-
-<form id="formPluginReservationConfigs" method="post" action="{{ form_url }}">
-    <div class="center">
-        <script>
-            $('#formPluginReservationConfigs').submit(function() {
-                for (const item of document.getElementById('select_selectedItems').options) {
-                    $('<input />').attr('type', 'hidden')
-                        .attr('name', 'option_selectedItems_' + item.value)
-                        .attr('value', item.value)
-                        .appendTo('#formPluginReservationConfigs');
-                }
-                return true;
-            });
-        </script>
-        <h1>{{ category }}</h1>
-        <input type="hidden" name="configCategoryItems" value="{{ category }}">
-        {# les matériels retirés sont ceux qui étaient dans la catégorie au chargement de la page #}
-        {% for item in selected_items %}
-            <input type="hidden" name="previous_items[]" value="{{ item.id }}">
+{% macro items_select(id, size, items, label) %}
+    <label class="form-label" for="select_{{ id }}">{{ label }}</label>
+    <select class="form-select" id="select_{{ id }}" size="{{ size }}">
+        {% for item in items %}
+            <option value="{{ item.id }}">{{ item.name }}</option>
         {% endfor %}
-        <table class="tab_cadre_fixe" cellpadding="2">
-            <tr>
-                <th style="text-align: right;">{{ __('Available Items', 'reservation') }}</th>
-                <th></th>
-                <th style="text-align: left;">{{ __('Selected Items', 'reservation') }}</th>
-            </tr>
-            <tr>
-                <td style="text-align: right;">{{ _self.items_select('availableItems', size, available_items) }}</td>
-                <td style="text-align: center;">
-                    <div style="text-align: center;">
-                        <div><button class="submit" type="button" onclick="upItemInCategory()">{{ _x('button', '↑') }}</button></div>
-                        <div>
-                            <button style="margin-right:10px;" type="button" onclick="removeItemFromCategory()">{{ _x('button', '←') }}</button>
-                            <button style="margin-left:10px;" type="button" onclick="addItemToCategory()">{{ _x('button', '→') }}</button>
-                        </div>
-                        <div><button class="submit" type="button" onclick="downItemInCategory()">{{ _x('button', '↓') }}</button></div>
-                    </div>
-                </td>
-                <td style="text-align: left;">{{ _self.items_select('selectedItems', size, selected_items) }}</td>
-            </tr>
-            <tr>
-                <td colspan="3">
-                    <input class="submit" type="submit" value="{{ _x('button', 'Save') }}">
-                </td>
-            </tr>
-        </table>
+    </select>
+{% endmacro %}
+{% macro move_button(action, icon, label) %}
+    <button type="button" class="btn btn-icon btn-outline-secondary" onclick="{{ action }}()" title="{{ label }}" aria-label="{{ label }}">
+        <i class="{{ icon }}" aria-hidden="true"></i>
+    </button>
+{% endmacro %}
+{% import '@reservation/config_macros.html.twig' as macros %}
+{% set size = max(10, min(25, available_items|length + selected_items|length)) %}
+
+<form id="formPluginReservationConfigs" class="reservation-config" method="post" action="{{ form_url }}">
+    <script>
+        $('#formPluginReservationConfigs').submit(function() {
+            for (const item of document.getElementById('select_selectedItems').options) {
+                $('<input />').attr('type', 'hidden')
+                    .attr('name', 'option_selectedItems_' + item.value)
+                    .attr('value', item.value)
+                    .appendTo('#formPluginReservationConfigs');
+            }
+            return true;
+        });
+    </script>
+    <input type="hidden" name="configCategoryItems" value="{{ category }}">
+    {# les matériels retirés sont ceux qui étaient dans la catégorie au chargement de la page #}
+    {% for item in selected_items %}
+        <input type="hidden" name="previous_items[]" value="{{ item.id }}">
+    {% endfor %}
+
+    <div class="card">
+        {{ macros.card_header(category, 'ti ti-category') }}
+        <div class="card-body">
+            <div class="row g-3 align-items-center">
+                <div class="col-12 col-md">
+                    {{ _self.items_select('availableItems', size, available_items, __('Available Items', 'reservation')) }}
+                </div>
+                <div class="col-12 col-md-auto d-flex flex-md-column justify-content-center gap-2">
+                    {{ _self.move_button('addItemToCategory', 'ti ti-arrow-right', __('Add to the category', 'reservation')) }}
+                    {{ _self.move_button('removeItemFromCategory', 'ti ti-arrow-left', __('Remove from the category', 'reservation')) }}
+                </div>
+                <div class="col-12 col-md">
+                    {{ _self.items_select('selectedItems', size, selected_items, __('Selected Items', 'reservation')) }}
+                </div>
+                <div class="col-12 col-md-auto d-flex flex-md-column justify-content-center gap-2">
+                    {{ _self.move_button('upItemInCategory', 'ti ti-arrow-up', __('Move up', 'reservation')) }}
+                    {{ _self.move_button('downItemInCategory', 'ti ti-arrow-down', __('Move down', 'reservation')) }}
+                </div>
+            </div>
+        </div>
+        <div class="card-footer d-flex justify-content-between">
+            <a class="btn btn-ghost-secondary" href="{{ form_url }}">
+                <i class="ti ti-arrow-back-up me-1" aria-hidden="true"></i>{{ _x('button', 'Cancel') }}
+            </a>
+            <button type="submit" class="btn btn-primary">
+                <i class="ti ti-device-floppy me-1" aria-hidden="true"></i>{{ _x('button', 'Save') }}
+            </button>
+        </div>
     </div>
 </form>
