@@ -1,0 +1,65 @@
+{#
+ # Affectation des matériels à une catégorie personnalisée.
+ #
+ # form_url        : cible du formulaire
+ # category        : nom de la catégorie
+ # available_items : matériels sans catégorie
+ # selected_items  : matériels de la catégorie, par ordre d'affichage
+ #}
+{% macro items_select(id, size, items) %}
+    <div id="div_{{ id }}">
+        <select id="select_{{ id }}" size="{{ size }}">
+            {% for item in items %}
+                <option value="{{ item.id }}">{{ item.name }}</option>
+            {% endfor %}
+        </select>
+    </div>
+{% endmacro %}
+{% set size = available_items|length + selected_items|length %}
+
+<form id="formPluginReservationConfigs" method="post" action="{{ form_url }}">
+    <div class="center">
+        <script>
+            $('#formPluginReservationConfigs').submit(function() {
+                // available items are sent too, so that those taken out of the category are removed from it
+                for (const list of ['selectedItems', 'availableItems']) {
+                    for (const item of document.getElementById('select_' + list).options) {
+                        $('<input />').attr('type', 'hidden')
+                            .attr('name', 'option_' + list + '_' + item.value)
+                            .attr('value', item.value)
+                            .appendTo('#formPluginReservationConfigs');
+                    }
+                }
+                return true;
+            });
+        </script>
+        <h1>{{ category }}</h1>
+        <input type="hidden" name="configCategoryItems" value="{{ category }}">
+        <table class="tab_cadre_fixe" cellpadding="2">
+            <tr>
+                <th style="text-align: right;">{{ __('Available Items', 'reservation') }}</th>
+                <th></th>
+                <th style="text-align: left;">{{ __('Selected Items', 'reservation') }}</th>
+            </tr>
+            <tr>
+                <td style="text-align: right;">{{ _self.items_select('availableItems', size, available_items) }}</td>
+                <td style="text-align: center;">
+                    <div style="text-align: center;">
+                        <div><button class="submit" type="button" onclick="upItemInCategory()">{{ _x('button', '↑') }}</button></div>
+                        <div>
+                            <button style="margin-right:10px;" type="button" onclick="removeItemFromCategory()">{{ _x('button', '←') }}</button>
+                            <button style="margin-left:10px;" type="button" onclick="addItemToCategory()">{{ _x('button', '→') }}</button>
+                        </div>
+                        <div><button class="submit" type="button" onclick="downItemInCategory()">{{ _x('button', '↓') }}</button></div>
+                    </div>
+                </td>
+                <td style="text-align: left;">{{ _self.items_select('selectedItems', size, selected_items) }}</td>
+            </tr>
+            <tr>
+                <td colspan="3">
+                    <input class="submit" type="submit" value="{{ _x('button', 'Save') }}">
+                </td>
+            </tr>
+        </table>
+    </div>
+</form>

@@ -160,7 +160,7 @@ class PluginReservationCategory extends CommonDBTM
                     $category_items_table  => [
                         'ON'  => [
                             'glpi_reservationitems' => 'id',
-                            $category_items_table => 'id',
+                            $category_items_table => 'reservationitems_id',
                         ],
                     ],
                     $categories_table => [
@@ -232,6 +232,10 @@ class PluginReservationCategory extends CommonDBTM
                 $result[] = array_merge($row, ['itemtype' => $itemtype]);
             }
         }
+
+        // items of a category follow the order chosen in the configuration, other items keep their order
+        usort($result, fn($a, $b) => ($a['items_priority'] ?? PHP_INT_MAX) <=> ($b['items_priority'] ?? PHP_INT_MAX));
+
         return $result;
     }
 

@@ -1,0 +1,61 @@
+# To publish a release:
+#   1. update PLUGIN_RESERVATION_VERSION in setup.php and add the version to reservation.xml
+#   2. git tag v3.2.1 && git push origin v3.2.1
+#
+# To test the packages without publishing anything, run this workflow by hand
+# on a branch: they are attached to the run as an artifact.
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check that the tag matches the plugin version
+        if: github.ref_type == 'tag'
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          if ! grep -qF "define('PLUGIN_RESERVATION_VERSION', '$version');" setup.php; then
+            echo "::error file=setup.php::PLUGIN_RESERVATION_VERSION is not $version"
+            exit 1
+          fi
+          if ! grep -qF "<num>$version</num>" reservation.xml; then
+            echo "::error file=reservation.xml::version $version is missing"
+            exit 1
+          fi
+
+      - name: Check PHP syntax
+        run: git ls-files -z '*.php' | xargs -0 -n1 php -l
+
+      - name: Build the packages
+        run: make archives REF=HEAD
+
+      - name: Keep the packages with the run
+        uses: actions/upload-artifact@v7
+        with:
+          name: reservation
+          path: |
+            reservation.zip
+            reservation.tar
+
+      - name: Publish the release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The release already exists when the tag was created from the GitHub releases page
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" reservation.zip reservation.tar --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" reservation.zip reservation.tar --verify-tag --generate-notes
+          fi

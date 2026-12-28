@@ -4,9 +4,10 @@ if (!defined('GLPI_ROOT')) {
     die("Sorry. You can't access directly to this file");
 }
 
+use Glpi\Application\View\TemplateRenderer;
 use Glpi\Event;
 
-include_once(__DIR__ . 'includes.php');
+include_once(__DIR__ . '/includes.php');
 
 class PluginReservationMultiEdit extends CommonDBTM
 {
@@ -151,12 +152,6 @@ class PluginReservationMultiEdit extends CommonDBTM
             return false;
         }
 
-        echo "<div class='center'>";
-        echo "<form method='post' name=form action='" . $this->getFormURL() . "'>";
-
-        echo "<table class='tab_cadre' width='700px'>";
-        echo "<tr><th colspan='2'>" . __('Update multiple items', 'reservation') . "</th></tr>\n";
-
         $confirmedSameUser = '';
         $confirmedSameBegin = '';
         $confirmedSameEnd = '';
@@ -208,116 +203,46 @@ class PluginReservationMultiEdit extends CommonDBTM
             $itemid = $resa->getField('reservationitems_id');
 
             $options['item'][$itemid] = $itemid;
-
-            echo "<input type='hidden' name='resa_ids[$resa_id]' value='$resa_id'>";
         }
 
-        // Add Hardware name
+        // Hardware names
+        $items = [];
         $r = new ReservationItem();
-
-        echo "<tr class='tab_bg_1'><td>" . _n('Item', 'Items', count($options['item'])) . "</td>";
-        echo "<td>";
         foreach ($options['item'] as $itemID) {
             $r->getFromDB($itemID);
             $type = $r->fields["itemtype"];
             $name = NOT_AVAILABLE;
-            $item = null;
 
             if ($item = getItemForItemtype($r->fields["itemtype"])) {
                 $type = $item->getTypeName();
 
                 if ($item->getFromDB($r->fields["items_id"])) {
                     $name = $item->getName();
-                } else {
-                    $item = null;
                 }
             }
 
-            echo "<span class='b'>" . sprintf(__('%1$s - %2$s'), $type, $name) . "</span><br>";
+            $items[] = ['type' => $type, 'name' => $name];
         }
 
-        echo "</td></tr>\n";
-
-        // user
-        echo "<tr class='tab_bg_2'><td>" . __('By') . "</td>";
-        echo "<td>";
-        echo "<input type='hidden' name='users_id' value='" . $confirmedSameUser . "'>";
-        echo Dropdown::getDropdownName(User::getTable(), $confirmedSameUser);
-        echo "</td>";
-        echo "</tr>\n";
-
-        // begin
-        echo "<tr class='tab_bg_2'><td>" . __('Start date') . "</td><td>";
-        $rand_begin = Html::showDateTimeField(
-            "resa[begin]",
-            [
-                'value'      => $confirmedSameBegin,
-                'maybeempty' => false,
-            ]
-        );
-        echo "</td></tr>\n";
         $default_delay = floor((strtotime($confirmedSameEnd) - strtotime($confirmedSameBegin))
             / $CFG_GLPI['time_step'] / MINUTE_TIMESTAMP)
             * $CFG_GLPI['time_step'] * MINUTE_TIMESTAMP;
 
-        // duration / end
-        echo "<tr class='tab_bg_2'><td>" . __('Duration') . "</td><td>";
-        $rand = Dropdown::showTimeStamp(
-            "resa[_duration]",
-            [
-                'min'        => 0,
-                'max'        => 24 * HOUR_TIMESTAMP,
-                'value'      => $default_delay,
-                'emptylabel' => __('Specify an end date'),
-            ]
-        );
+        $is_owner = $confirmedSameUser == Session::getLoginUserID();
 
-        echo "<br><div id='date_end$rand'></div>";
-        $params = [
-            'duration'     => '__VALUE__',
-            'end'          => $confirmedSameEnd,
-            'name'         => "resa[end]",
-        ];
-
-        Ajax::updateItemOnSelectEvent(
-            "dropdown_resa[_duration]$rand",
-            "date_end$rand",
-            $CFG_GLPI["root_doc"] . "/ajax/planningend.php",
-            $params
-        );
-
-        if ($default_delay == 0) {
-            $params['duration'] = 0;
-            Ajax::updateItem("date_end$rand", $CFG_GLPI["root_doc"] . "/ajax/planningend.php", $params);
-        }
-        echo "</td></tr>\n";
-
-        // comment
-        echo "<tr class='tab_bg_2'><td>" . __('Comments') . "</td>";
-        echo "<td><textarea name='comment' rows='8' cols='60'>" . $mixedComment . "</textarea>";
-        echo "</td></tr>\n";
-
-        // Actions
-        echo "<tr class='tab_bg_2'>";
-
-        // delete button
-        if ($confirmedSameUser == Session::getLoginUserID() || Session::haveRight("reservation", PURGE)) {
-            echo "<td class='top center'>";
-            echo "<input type='submit' name='purge' value=\"" . _sx('button', 'Delete permanently') . "\" class='submit'>";
-            echo "</td>";
-        }
-
-        // save button
-        if ($confirmedSameUser == Session::getLoginUserID() || Session::haveRight("reservation", UPDATE)) {
-            echo "<td class='top center'>";
-            echo "<input type='submit' name='update' value=\"" . _sx('button', 'Save') . "\" class='submit'>";
-            echo "</td>";
-        }
-        echo "</tr>\n";
-
-        echo "</table>";
-        Html::closeForm();
-        echo "</div>\n";
+        TemplateRenderer::getInstance()->display('@reservation/multiedit.html.twig', [
+            'form_url' => $this->getFormURL(),
+            'reservation_ids' => $ID["ids"],
+            'items' => $items,
+            'users_id' => $confirmedSameUser,
+            'user_name' => Dropdown::getDropdownName(User::getTable(), $confirmedSameUser),
+            'begin' => $confirmedSameBegin,
+            'end' => $confirmedSameEnd,
+            'duration' => $default_delay,
+            'comment' => $mixedComment,
+            'can_purge' => $is_owner || Session::haveRight("reservation", PURGE),
+            'can_update' => $is_owner || Session::haveRight("reservation", UPDATE),
+        ]);
 
         return true;
     }

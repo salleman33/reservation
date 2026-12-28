@@ -1,9 +1,12 @@
+# Git ref (branch or tag) to package, e.g. make archives REF=v3.2.0
+REF ?= master
+
 archives: archivezip archivetar 
 
 archivetar:
-	git archive master  --prefix=reservation/  --output=reservation.tar
+	git archive $(REF)  --prefix=reservation/  --output=reservation.tar
 
 archivezip:
-	git archive master  --format zip --prefix=reservation/  --output=reservation.zip
+	git archive $(REF)  --format zip --prefix=reservation/  --output=reservation.zip
 
  

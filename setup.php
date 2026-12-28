@@ -1,8 +1,22 @@
 <?php
 
+use Glpi\Http\Firewall;
+use Glpi\Http\SessionManager;
+
 define('PLUGIN_RESERVATION_GLPI_MIN_VERSION', '12.0.0');
 define('PLUGIN_RESERVATION_GLPI_MAX_VERSION', '12.0.99');
 define('PLUGIN_RESERVATION_VERSION', '3.2.0');
+
+/**
+ * Called by GLPI before the session is started
+ *
+ * @return void
+ */
+function plugin_reservation_boot()
+{
+    // API clients authenticate with a session token, not with cookies
+    SessionManager::registerPluginStatelessPath('reservation', '#^/apirest\.php(/|$)#');
+}
 
 /**
  * Init the hooks of the plugins - Needed
@@ -12,6 +26,9 @@ define('PLUGIN_RESERVATION_VERSION', '3.2.0');
 function plugin_init_reservation()
 {
     global $PLUGIN_HOOKS;
+
+    // The API checks the session token itself
+    Firewall::addPluginStrategyForLegacyScripts('reservation', '#^/apirest\.php(/|$)#', Firewall::STRATEGY_NO_CHECK);
 
     $PLUGIN_HOOKS['csrf_compliant']['reservation'] = true;
     $PLUGIN_HOOKS['add_css']['reservation'][] = "css/views.css";

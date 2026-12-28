@@ -2,102 +2,146 @@
 
 ## Summary
 
-* [checkin Reservation](#checkin-reservation)
-* [checkout Reservation](#checkout-reservation)
-* [search](#search)
-* [current Reservation](#current-reservation)
-* [next Reservation](#next-reservation)
-* [current or next Reservation](#current-or-next-reservation)
+* [Usage](#usage)
+* [Init Session](#init-session)
+* [Kill Session](#kill-session)
+* [Checkin Reservation](#checkin-reservation)
+* [Checkout Reservation](#checkout-reservation)
+* [Search Reservations](#search-reservations)
+* [Search Available Items](#search-available-items)
+* [Item Category](#item-category)
+* [Current Reservation](#current-reservation)
+* [Next Reservation](#next-reservation)
+* [Current or Next Reservation](#current-or-next-reservation)
+* [Today Reservation of a User](#today-reservation-of-a-user)
 
-## Checkin Reservation
+## Usage
 
-* **URL**: ../plugin/reservation/apirest.php/reservationItem/Checkin
-* **Description**: Checkin a reservation existing in GLPI. You can find **reservation_item id** in the URL when you look the glpi reservation page, example : https://localhost/front/reservation.php?reservationitems_id=41
-* **Method**: PUT
-* **Parameters**: (Headers)
-  * *Session-Token*: session var provided by [initSession](#init-session) endpoint. Mandatory.
-  * *App-Token*: authorization string provided by the GLPI API configuration. Optional.
-* **Parameters**: (JSON Payload)
-  * *id*: the unique identifier of the **reservation item id** passed in URL. You **could skip** this parameter by passing it in the input payload.
-  * *input*: Object with id of reservation to be checked out.
-               Mandatory.
-* **Returns**:
-  * 200 (OK) with update status of item.
-  * 400 (Bad Request) with a message indicating an error in input parameter.
-  * 401 (UNAUTHORIZED).
+This API relies on the REST API (v1) of GLPI: it must be enabled in `Setup > General > API`, with an API client that matches the IP address of the caller.
 
-Example usage (CURL):
+Except for [Init Session](#init-session), every request needs these headers:
 
-```bash
-$ curl -X PUT \
--H 'Content-Type: application/json' \
--H "Session-Token: 83af7e620c83a50a18d3eac2f6ed05a3ca0bea62" \
--H "App-Token: f7g3csp8mgatg5ebc5elnazakw20i9fyev1qopya7" \
--d '{"input": {"id": "41"}}' \
-'http://path/to/glpi/../plugins/reservation/apirest.php/reservationItem/checkin'
+* *Session-Token*: session var provided by [Init Session](#init-session), or by the `initSession` endpoint of the GLPI REST API. Mandatory.
+* *App-Token*: authorization string provided by the GLPI API configuration. Mandatory if the API client has one.
 
-< 200 OK
-[{"41" => true, "message" => ""}]
+The user needs the same rights on reservations as in the plugin pages:
 
-```
+* to read: read, make a reservation, create, update or delete;
+* to checkin or checkout: create, update or delete. Read and make a reservation are enough if the access for users with these rights is enabled in the plugin configuration.
 
-## Checkout Reservation
+Only the items of the entities that the user can access are returned.
 
-* **URL**: ../plugin/reservation/apirest.php/reservationItem/checkout
-* **Description**: Checkout a reservation existing in GLPI. You can find **reservation_item id** in the URL when you look the glpi reservation page, example : https://localhost/front/reservation.php?reservationitems_id=41
-* **Method**: PUT
-* **Parameters**: (Headers)
-  * *Session-Token*: session var provided by [initSession](#init-session) endpoint. Mandatory.
-  * *App-Token*: authorization string provided by the GLPI API configuration. Optional.
-* **Parameters**: (JSON Payload)
-  * *id*: the unique identifier of the **reservation item id** passed in URL. You **could skip** this parameter by passing it in the input payload.
-  * *input*: Object with id of reservation to be checked out.
-               Mandatory.
-* **Returns**:
-  * 200 (OK) with update status of item.
-  * 400 (Bad Request) with a message indicating an error in input parameter.
-  * 401 (UNAUTHORIZED).
+Errors are returned as `["ERROR_CODE", "message"]`, with one of these HTTP codes:
 
-Example usage (CURL):
+* 400 (Bad Request): missing or invalid parameter, missing token, wrong HTTP method, disabled feature.
+* 401 (Unauthorized): invalid credentials or session token.
+* 403 (Forbidden): the user does not have the needed rights.
+* 404 (Not Found): no matching reservation or item.
 
-```bash
-$ curl -X PUT \
--H 'Content-Type: application/json' \
--H "Session-Token: 83af7e620c83a50a18d3eac2f6ed05a3ca0bea62" \
--H "App-Token: f7g3csp8mgatg5ebc5elnazakw20i9fyev1qopya7" \
--d '{"input": {"id": "41"}}' \
-'http://path/to/glpi/../plugins/reservation/apirest.php/reservationItem/checkout'
+## Init Session
 
-< 200 OK
-[{"41" => true, "message" => ""}]
-
-```
-
-## Search
-
-* **URL**: plugin/reservation/apirest.php/reservationItem/search/
-* **Description**: Search reservation items
+* **URL**: plugins/reservation/apirest.php/initSession
+* **Description**: Request a session token. Users with two-factor authentication must use the `initSession` endpoint of the GLPI REST API.
 * **Method**: GET
 * **Parameters**: (Headers)
-  * *Session-Token*: session var provided by [initSession](#init-session) endpoint. Mandatory.
-  * *App-Token*: authorization string provided by the GLPI API configuration. Optional.
-* **Parameters**: (query string)
-  * *begin*: begin date. Mandatory.
-  * *end*: end date. Mandatory.
-  * *availabe*: true or false to search available or reserved items. Default to false.
-* **Returns**:
-  * 200 (OK) with item data.
-  * 401 (UNAUTHORIZED).
-  * 404 (NOT FOUND).
+  * *App-Token*: authorization string provided by the GLPI API configuration.
+  * *Authorization*: `user_token` followed by the API token of the user, or `Basic` followed by the login and password encoded in base64, depending on what the GLPI API configuration allows. Mandatory.
 
 Example usage (CURL):
 
 ```bash
 $ curl -X GET \
 -H 'Content-Type: application/json' \
--H "Session-Token: 83af7e620c83a50a18d3eac2f6ed05a3ca0bea62" \
+-H "Authorization: user_token q56hqkniwot8wntb3z1qarka5atf365taaa2uyjrn" \
 -H "App-Token: f7g3csp8mgatg5ebc5elnazakw20i9fyev1qopya7" \
-'http://path/to/glpi/plugins/reservation/apirest.php/reservationItem/search/?begin=2019-05-26 14:04:14&end=2019-05-26 19:59:14&user=2'
+'http://path/to/glpi/plugins/reservation/apirest.php/initSession'
+
+< 200 OK
+{"session_token": "aCsxanhMcVpPNTRIVG9O..."}
+```
+
+## Kill Session
+
+* **URL**: plugins/reservation/apirest.php/killSession
+* **Description**: Destroy the session identified by the session token.
+* **Method**: GET
+
+Example usage (CURL):
+
+```bash
+$ curl -X GET \
+-H 'Content-Type: application/json' \
+-H "Session-Token: aCsxanhMcVpPNTRIVG9O..." \
+-H "App-Token: f7g3csp8mgatg5ebc5elnazakw20i9fyev1qopya7" \
+'http://path/to/glpi/plugins/reservation/apirest.php/killSession'
+
+< 200 OK
+true
+```
+
+## Checkin Reservation
+
+* **URL**: plugins/reservation/apirest.php/reservationItem/checkin/:id
+* **Description**: Checkin the current reservation of an item, or the next one. The key of the response is the id of the reservation.
+* **Method**: PUT
+* **Parameters**: either at the end of the URL, or in the JSON payload
+  * *id*: unique identifier of the **reservation item**. Mandatory. You can find it in the URL of the GLPI reservation page, example: https://localhost/front/reservation.php?reservationitems_id=41
+* **Requires**: the checkin, enabled in the plugin configuration.
+
+Example usage (CURL):
+
+```bash
+$ curl -X PUT \
+-H 'Content-Type: application/json' \
+-H "Session-Token: aCsxanhMcVpPNTRIVG9O..." \
+-H "App-Token: f7g3csp8mgatg5ebc5elnazakw20i9fyev1qopya7" \
+-d '{"input": {"id": 41}}' \
+'http://path/to/glpi/plugins/reservation/apirest.php/reservationItem/checkin'
+
+< 200 OK
+{"128": true, "message": ""}
+```
+
+## Checkout Reservation
+
+* **URL**: plugins/reservation/apirest.php/reservationItem/checkout/:id
+* **Description**: Checkout the current reservation of an item. The key of the response is the id of the reservation.
+* **Method**: PUT
+* **Parameters**: either at the end of the URL, or in the JSON payload
+  * *id*: unique identifier of the **reservation item**. Mandatory. You can find it in the URL of the GLPI reservation page, example: https://localhost/front/reservation.php?reservationitems_id=41
+
+Example usage (CURL):
+
+```bash
+$ curl -X PUT \
+-H 'Content-Type: application/json' \
+-H "Session-Token: aCsxanhMcVpPNTRIVG9O..." \
+-H "App-Token: f7g3csp8mgatg5ebc5elnazakw20i9fyev1qopya7" \
+-d '{"input": {"id": 41}}' \
+'http://path/to/glpi/plugins/reservation/apirest.php/reservationItem/checkout'
+
+< 200 OK
+{"128": true, "message": ""}
+```
+
+## Search Reservations
+
+* **URL**: plugins/reservation/apirest.php/reservationItem/searchReservations
+* **Description**: Get the items reserved by a user, for the reservations included in a period.
+* **Method**: GET
+* **Parameters**: (query string)
+  * *begin*: begin date, with the `Y-m-d H:i:s` format. Mandatory.
+  * *end*: end date, with the `Y-m-d H:i:s` format. Mandatory.
+  * *user*: unique identifier of the user. Mandatory.
+
+Example usage (CURL):
+
+```bash
+$ curl -X GET \
+-H 'Content-Type: application/json' \
+-H "Session-Token: aCsxanhMcVpPNTRIVG9O..." \
+-H "App-Token: f7g3csp8mgatg5ebc5elnazakw20i9fyev1qopya7" \
+'http://path/to/glpi/plugins/reservation/apirest.php/reservationItem/searchReservations?begin=2026-05-26%2014:04:14&end=2026-05-26%2019:59:14&user=2'
 
 < 200 OK
 [
@@ -109,63 +153,108 @@ $ curl -X GET \
     "items_id": 5,
     "comment": null,
     "is_active": 1,
-    "is_deleted": 0,
+    "date_creation": "2026-05-20 09:12:00",
+    "date_mod": "2026-05-20 09:12:00",
     "links": [
       {
         "rel": "Entity",
-        "href": "http://localhost/glpi/apirest.php/Entity/0"
+        "href": "http://path/to/glpi/api.php/v1/Entity/0"
       },
       {
         "rel": "Computer",
-        "href": "http://localhost/glpi/apirest.php/Computer/5"
-      }
-    ]
-  },
-  {
-    "id": 7,
-    "itemtype": "Computer",
-    "entities_id": 0,
-    "is_recursive": 0,
-    "items_id": 6,
-    "comment": null,
-    "is_active": 1,
-    "is_deleted": 0,
-    "links": [
-      {
-        "rel": "Entity",
-        "href": "http://localhost/glpi/apirest.php/Entity/0"
-      },
-      {
-        "rel": "Computer",
-        "href": "http://localhost/glpi/apirest.php/Computer/6"
+        "href": "http://path/to/glpi/api.php/v1/Computer/5"
       }
     ]
   }
 ]
-
 ```
 
-## Current Reservation
+## Search Available Items
 
-* **URL**: plugin/reservation/apirest.php/reservationItem/currentReservation/:id
-* **Description**: Get the next reservation informations for an item.
+* **URL**: plugins/reservation/apirest.php/reservationItem/searchReservationItems
+* **Description**: Get the items available on a period, with their custom category.
 * **Method**: GET
-* **Parameters**: (Headers)
-  * *Session-Token*: session var provided by [initSession](#init-session) endpoint. Mandatory.
-  * *App-Token*: authorization string provided by the GLPI API configuration. Optional.
 * **Parameters**: (query string)
-  * *id*: unique identifier of the reservation item. Mandatory.
-* **Returns**:
-  * 200 (OK) with item data.
-  * 401 (UNAUTHORIZED).
-  * 404 (NOT FOUND).
+  * *begin*: begin date, with the `Y-m-d H:i:s` format. Mandatory.
+  * *end*: end date, with the `Y-m-d H:i:s` format. Mandatory.
+* **Requires**: the custom categories, enabled in the plugin configuration.
 
 Example usage (CURL):
 
 ```bash
 $ curl -X GET \
 -H 'Content-Type: application/json' \
--H "Session-Token: 83af7e620c83a50a18d3eac2f6ed05a3ca0bea62" \
+-H "Session-Token: aCsxanhMcVpPNTRIVG9O..." \
+-H "App-Token: f7g3csp8mgatg5ebc5elnazakw20i9fyev1qopya7" \
+'http://path/to/glpi/plugins/reservation/apirest.php/reservationItem/searchReservationItems?begin=2026-05-26%2014:04:14&end=2026-05-26%2019:59:14'
+
+< 200 OK
+[
+  {
+    "id": 6,
+    "itemtype": "Computer",
+    "entities_id": 0,
+    "is_recursive": 0,
+    "items_id": 5,
+    "comment": null,
+    "is_active": 1,
+    "date_creation": "2026-05-20 09:12:00",
+    "date_mod": "2026-05-20 09:12:00",
+    "category": {
+      "id": 1,
+      "name": "Laptops",
+      "priority": 1
+    },
+    "links": [
+      {
+        "rel": "Entity",
+        "href": "http://path/to/glpi/api.php/v1/Entity/0"
+      },
+      {
+        "rel": "Computer",
+        "href": "http://path/to/glpi/api.php/v1/Computer/5"
+      }
+    ]
+  }
+]
+```
+
+## Item Category
+
+* **URL**: plugins/reservation/apirest.php/reservationItem/category/:id
+* **Description**: Get the identifier of the custom category of an item.
+* **Method**: GET
+* **Parameters**: (URL)
+  * *id*: unique identifier of the reservation item. Mandatory.
+* **Requires**: the custom categories, enabled in the plugin configuration.
+
+Example usage (CURL):
+
+```bash
+$ curl -X GET \
+-H 'Content-Type: application/json' \
+-H "Session-Token: aCsxanhMcVpPNTRIVG9O..." \
+-H "App-Token: f7g3csp8mgatg5ebc5elnazakw20i9fyev1qopya7" \
+'http://path/to/glpi/plugins/reservation/apirest.php/reservationItem/category/7'
+
+< 200 OK
+[1]
+```
+
+## Current Reservation
+
+* **URL**: plugins/reservation/apirest.php/reservationItem/currentReservation/:id
+* **Description**: Get the current reservation of an item.
+* **Method**: GET
+* **Parameters**: (URL)
+  * *id*: unique identifier of the reservation item. Mandatory.
+
+Example usage (CURL):
+
+```bash
+$ curl -X GET \
+-H 'Content-Type: application/json' \
+-H "Session-Token: aCsxanhMcVpPNTRIVG9O..." \
 -H "App-Token: f7g3csp8mgatg5ebc5elnazakw20i9fyev1qopya7" \
 'http://path/to/glpi/plugins/reservation/apirest.php/reservationItem/currentReservation/7'
 
@@ -173,46 +262,40 @@ $ curl -X GET \
 {
   "id": 11,
   "reservationitems_id": 7,
-  "begin": "2019-05-26 14:04:14",
-  "end": "2019-05-26 19:59:14",
+  "begin": "2026-05-26 14:04:14",
+  "end": "2026-05-26 19:59:14",
   "users_id": 2,
   "comment": "",
-  "group": 1510921615,
+  "group": 0,
+  "date_creation": "2026-05-20 09:12:00",
+  "date_mod": "2026-05-20 09:12:00",
   "links": [
     {
       "rel": "ReservationItem",
-      "href": "http://localhost/glpi/apirest.php/ReservationItem/7"
+      "href": "http://path/to/glpi/api.php/v1/ReservationItem/7"
     },
     {
       "rel": "User",
-      "href": "http://localhost/glpi/apirest.php/User/2"
+      "href": "http://path/to/glpi/api.php/v1/User/2"
     }
   ]
 }
-
 ```
 
 ## Next Reservation
 
-* **URL**: plugin/reservation/apirest.php/reservationItem/nextReservation/:id
-* **Description**: Get the next reservation informations for an item.
+* **URL**: plugins/reservation/apirest.php/reservationItem/nextReservation/:id
+* **Description**: Get the next reservation of an item.
 * **Method**: GET
-* **Parameters**: (Headers)
-  * *Session-Token*: session var provided by [initSession](#init-session) endpoint. Mandatory.
-  * *App-Token*: authorization string provided by the GLPI API configuration. Optional.
-* **Parameters**: (query string)
+* **Parameters**: (URL)
   * *id*: unique identifier of the reservation item. Mandatory.
-* **Returns**:
-  * 200 (OK) with item data.
-  * 401 (UNAUTHORIZED).
-  * 404 (NOT FOUND).
 
 Example usage (CURL):
 
 ```bash
 $ curl -X GET \
 -H 'Content-Type: application/json' \
--H "Session-Token: 83af7e620c83a50a18d3eac2f6ed05a3ca0bea62" \
+-H "Session-Token: aCsxanhMcVpPNTRIVG9O..." \
 -H "App-Token: f7g3csp8mgatg5ebc5elnazakw20i9fyev1qopya7" \
 'http://path/to/glpi/plugins/reservation/apirest.php/reservationItem/nextReservation/7'
 
@@ -220,46 +303,40 @@ $ curl -X GET \
 {
   "id": 11,
   "reservationitems_id": 7,
-  "begin": "2019-05-26 14:04:14",
-  "end": "2019-05-26 19:59:14",
+  "begin": "2026-05-26 14:04:14",
+  "end": "2026-05-26 19:59:14",
   "users_id": 2,
   "comment": "",
-  "group": 1510921615,
+  "group": 0,
+  "date_creation": "2026-05-20 09:12:00",
+  "date_mod": "2026-05-20 09:12:00",
   "links": [
     {
       "rel": "ReservationItem",
-      "href": "http://localhost/glpi/apirest.php/ReservationItem/7"
+      "href": "http://path/to/glpi/api.php/v1/ReservationItem/7"
     },
     {
       "rel": "User",
-      "href": "http://localhost/glpi/apirest.php/User/2"
+      "href": "http://path/to/glpi/api.php/v1/User/2"
     }
   ]
 }
-
 ```
 
 ## Current or Next Reservation
 
-* **URL**: plugin/reservation/apirest.php/reservationItem/currentOrNextReservation/:id
-* **Description**: Get the current or next reservation informations for an item.
+* **URL**: plugins/reservation/apirest.php/reservationItem/currentOrNextReservation/:id
+* **Description**: Get the current reservation of an item, or the next one.
 * **Method**: GET
-* **Parameters**: (Headers)
-  * *Session-Token*: session var provided by [initSession](#init-session) endpoint. Mandatory.
-  * *App-Token*: authorization string provided by the GLPI API configuration. Optional.
-* **Parameters**: (query string)
+* **Parameters**: (URL)
   * *id*: unique identifier of the reservation item. Mandatory.
-* **Returns**:
-  * 200 (OK) with item data.
-  * 401 (UNAUTHORIZED).
-  * 404 (NOT FOUND).
 
 Example usage (CURL):
 
 ```bash
 $ curl -X GET \
 -H 'Content-Type: application/json' \
--H "Session-Token: 83af7e620c83a50a18d3eac2f6ed05a3ca0bea62" \
+-H "Session-Token: aCsxanhMcVpPNTRIVG9O..." \
 -H "App-Token: f7g3csp8mgatg5ebc5elnazakw20i9fyev1qopya7" \
 'http://path/to/glpi/plugins/reservation/apirest.php/reservationItem/currentOrNextReservation/7'
 
@@ -267,21 +344,63 @@ $ curl -X GET \
 {
   "id": 11,
   "reservationitems_id": 7,
-  "begin": "2019-05-26 14:04:14",
-  "end": "2019-05-26 19:59:14",
+  "begin": "2026-05-26 14:04:14",
+  "end": "2026-05-26 19:59:14",
   "users_id": 2,
   "comment": "",
-  "group": 1510921615,
+  "group": 0,
+  "date_creation": "2026-05-20 09:12:00",
+  "date_mod": "2026-05-20 09:12:00",
   "links": [
     {
       "rel": "ReservationItem",
-      "href": "http://localhost/glpi/apirest.php/ReservationItem/7"
+      "href": "http://path/to/glpi/api.php/v1/ReservationItem/7"
     },
     {
       "rel": "User",
-      "href": "http://localhost/glpi/apirest.php/User/2"
+      "href": "http://path/to/glpi/api.php/v1/User/2"
     }
   ]
 }
+```
 
+## Today Reservation of a User
+
+* **URL**: plugins/reservation/apirest.php/reservationItem/todayReservationOfUserId/:id
+* **Description**: Get the first reservation of the day that a user has not checked in yet.
+* **Method**: GET
+* **Parameters**: (URL)
+  * *id*: unique identifier of the user. Mandatory.
+
+Example usage (CURL):
+
+```bash
+$ curl -X GET \
+-H 'Content-Type: application/json' \
+-H "Session-Token: aCsxanhMcVpPNTRIVG9O..." \
+-H "App-Token: f7g3csp8mgatg5ebc5elnazakw20i9fyev1qopya7" \
+'http://path/to/glpi/plugins/reservation/apirest.php/reservationItem/todayReservationOfUserId/2'
+
+< 200 OK
+{
+  "id": 11,
+  "reservationitems_id": 7,
+  "begin": "2026-05-26 14:04:14",
+  "end": "2026-05-26 19:59:14",
+  "users_id": 2,
+  "comment": "",
+  "group": 0,
+  "date_creation": "2026-05-20 09:12:00",
+  "date_mod": "2026-05-20 09:12:00",
+  "links": [
+    {
+      "rel": "ReservationItem",
+      "href": "http://path/to/glpi/api.php/v1/ReservationItem/7"
+    },
+    {
+      "rel": "User",
+      "href": "http://path/to/glpi/api.php/v1/User/2"
+    }
+  ]
+}
 ```

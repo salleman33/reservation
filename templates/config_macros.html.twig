@@ -1,0 +1,51 @@
+{# Case à cocher accompagnée d'un champ caché, pour que « 0 » soit envoyé quand elle est décochée #}
+{% macro checkbox(name, checked, label, toggle_id = '') %}
+    <input type="hidden" name="{{ name }}" value="0">
+    <input type="checkbox" name="{{ name }}" value="1"
+        {% if toggle_id %}onclick="afficher_cacher_simple('{{ toggle_id }}');"{% endif %}
+        {{ checked ? 'checked' : '' }}>
+    {{ label }}
+{% endmacro %}
+
+{% macro checkbox_row(name, checked, label, toggle_id = '', row_class = 'tab_bg_2') %}
+    <tr{% if row_class %} class="{{ row_class }}"{% endif %}>
+        <td style="padding-left:20px;">{{ _self.checkbox(name, checked, label, toggle_id) }}</td>
+    </tr>
+{% endmacro %}
+
+{# choices : liste de {value, label} #}
+{% macro select(name, value, choices) %}
+    <select name="{{ name }}">
+        {% for choice in choices %}
+            <option value="{{ choice.value }}" {{ choice.value == value ? 'selected' : '' }}>{{ choice.label }}</option>
+        {% endfor %}
+    </select>
+{% endmacro %}
+
+{# Sélecteurs GLPI (select2) utilisés pour les filtres de disponibilité #}
+{% macro dropdown_row(name, value, choices, label) %}
+    <tr class="tab_bg_2">
+        <td>{{ label }} : {% do call('Dropdown::showFromArray', [name, choices, {value: value}]) %}</td>
+    </tr>
+{% endmacro %}
+
+{% macro policy_row(name, value, label) %}
+    {{ _self.dropdown_row(name, value, {
+        exclude: __('Discard', 'reservation'),
+        include: __('Always include', 'reservation')
+    }, label) }}
+{% endmacro %}
+
+{% macro items_row(itemtype, name, values, label) %}
+    <tr class="tab_bg_2">
+        <td>
+            {{ label }} :
+            {% do call('Dropdown::show', [itemtype, {
+                name: name,
+                multiple: true,
+                values: values,
+                entity: session('glpiactiveentities')
+            }]) %}
+        </td>
+    </tr>
+{% endmacro %}

@@ -1,0 +1,51 @@
+{#
+ # Matériels disponibles sur la période, regroupés par catégorie.
+ #
+ # form_url    : cible du formulaire de réservation
+ # begin, end  : période sélectionnée
+ # show_entity : bool, affiche la colonne entité
+ # categories  : liste de {name, items}, chaque item étant {id, name, url, comment, entity, tooltip}
+ #}
+<div class="center">
+    <form name="form" method="get" action="{{ form_url }}">
+        <table class="tab_cadre" style="border-spacing:20px;">
+            <tr>
+                {% for category in categories %}
+                    <td style="display:inline-block;" valign="top">
+                        <table class="tab_cadre">
+                            <tr>
+                                <th colspan="{{ show_entity ? 6 : 5 }}">{{ category.name }}</th>
+                            </tr>
+                            {% for item in category.items %}
+                                <tr>
+                                    <td>
+                                        {% do call('Html::showCheckbox', [{
+                                            name: 'item[' ~ item.id ~ ']',
+                                            value: item.id,
+                                            zero_on_empty: false
+                                        }]) %}
+                                    </td>
+                                    <td><a href="{{ item.url }}">{{ item.name }}</a></td>
+                                    <td>{{ item.comment|nl2br }}</td>
+                                    {% if show_entity %}
+                                        <td>{{ item.entity }}</td>
+                                    {% endif %}
+                                    <td>{% include '@reservation/item_tooltip.html.twig' with {tooltip: item.tooltip} only %}</td>
+                                    <td><a title="Show Calendar" href="../../../front/reservation.php?reservationitems_id={{ item.id }}"><i class="far fa-calendar-alt"></i></a></td>
+                                </tr>
+                            {% endfor %}
+                        </table>
+                    </td>
+                {% endfor %}
+            </tr>
+            <tr class="tab_bg_1 center">
+                <td colspan="{{ show_entity ? 5 : 4 }}">
+                    <input type="submit" value="{{ __('Create new reservation', 'reservation') }}" class="submit">
+                </td>
+            </tr>
+        </table>
+        <input type="hidden" name="id" value="">
+        <input type="hidden" name="begin" value="{{ begin }}">
+        <input type="hidden" name="end" value="{{ end }}">
+    </form>
+</div>

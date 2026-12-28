@@ -1,0 +1,192 @@
+{#
+ # Configuration générale du plugin.
+ #
+ # form_url    : cible du formulaire
+ # config      : valeurs de configuration, indexées par nom
+ # default_ids : identifiants présélectionnés des filtres, indexés par champ
+ # categories  : noms des catégories personnalisées
+ #}
+{% import '@reservation/config_macros.html.twig' as macros %}
+
+{% set hours = [] %}
+{% for h in 1..24 %}
+    {% set hours = hours|merge([{value: h, label: h}]) %}
+{% endfor %}
+{% set minutes = [{value: 1, label: 1}] %}
+{% for m in range(5, 60, 5) %}
+    {% set minutes = minutes|merge([{value: m, label: m}]) %}
+{% endfor %}
+
+<form id="formPluginReservationConfigs" method="post" action="{{ form_url }}">
+    <div class="center">
+        <table class="tab_cadre_fixe" cellpadding="2">
+            <tr><th>{{ __('Configuration') }}</th></tr>
+            <tr class="tab_bg_2">
+                <td>
+                    {{ __('Duration added (in hour) to reservations expiring and not checkout', 'reservation') }}
+                    <br>
+                    {# this translation contains HTML #}
+                    {{ __('By defaut, use value of <b>step for the hours</b> defined in <I>General Setup > Assistance</I>', 'reservation')|raw }} :
+                    {{ macros.select('extension_time', config.extension_time, [{value: 'default', label: __('Default', 'reservation')}]|merge(hours)) }}
+                </td>
+            </tr>
+            <tr class="tab_bg_2">
+                <td>
+                    {{ __('Method used to send e-mails to users with late reservations', 'reservation') }} :
+                    {{ macros.select('mode_auto', config.mode_auto ? 1 : 0, [
+                        {value: 1, label: __('Automatic', 'reservation')},
+                        {value: 0, label: __('Manual', 'reservation')}
+                    ]) }}
+                </td>
+            </tr>
+            <tr class="tab_bg_2">
+                <td>
+                    {{ __('Method used when there is a conflicted reservation', 'reservation') }} :
+                    {{ macros.select('conflict_action', config.conflict_action, [
+                        {value: 'delete', label: __('Delete the conflicted reservation', 'reservation')},
+                        {value: 'delay', label: __('Delay the start of the conflicted reservation', 'reservation')}
+                    ]) }}
+                </td>
+            </tr>
+            {{ macros.checkbox_row('read_make_access', config.read_make_access, __('Enable access for users with Read and Make a reservation right', 'reservation')) }}
+            {% if config.read_make_access %}
+                {# bypassed for admins #}
+                {{ macros.checkbox_row('only_ckeckin_own', config.only_ckeckin_own, __('Users can only checkin/out and edit their own reservations (bypass for admins with delete rights)', 'reservation')) }}
+            {% endif %}
+
+            {{ macros.checkbox_row('checkin', config.checkin, __('Enable check in', 'reservation'), 'checkin_config') }}
+            <tr class="tab_bg_2">
+                <td>
+                    <table id="checkin_config"{% if not config.checkin %} style="display:none;"{% endif %}>
+                        <tr>
+                            <td>
+                                {{ __('Action when reservation are not checkin', 'reservation') }} :
+                                {{ macros.select('checkin_action', config.checkin_action, [
+                                    {value: 0, label: __('Do Nothing', 'reservation')},
+                                    {value: 1, label: __('Warn', 'reservation')},
+                                    {value: 2, label: __('Warn and delete unclaimed reservation', 'reservation')}
+                                ]) }}
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>
+                                {{ __('Waiting time (in hour) to cancel the unclaimed reservation', 'reservation') }} :
+                                {{ macros.select('checkin_timeout', config.checkin_timeout, hours) }}
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>{{ macros.checkbox('auto_checkin', config.auto_checkin, __('Enable auto check in', 'reservation'), 'auto_checkin_config') }}</td>
+                        </tr>
+                        <tr class="tab_bg_2">
+                            <td>
+                                <table id="auto_checkin_config"{% if not config.auto_checkin %} style="display:none;"{% endif %}>
+                                    <tr>
+                                        <td>
+                                            {{ __('for reservations made until (in minutes) ', 'reservation') }} :
+                                            {{ macros.select('auto_checkin_time', config.auto_checkin_time, minutes) }}
+                                        </td>
+                                    </tr>
+                                </table>
+                            </td>
+                        </tr>
+                    </table>
+                </td>
+            </tr>
+        </table>
+
+        <table class="tab_cadre_fixe" cellpadding="2">
+            <tr><th>{{ __('Tab Configuration', 'reservation') }}</th></tr>
+            {{ macros.checkbox_row('tabmine', config.tabmine, __('My Reservation tab', 'reservation')) }}
+            {{ macros.checkbox_row('tabcurrent', config.tabcurrent, __('Current Reservation tab', 'reservation')) }}
+            {{ macros.checkbox_row('tabcoming', config.tabcoming, __('Incoming Reservation tab', 'reservation')) }}
+        </table>
+
+        <table class="tab_cadre_fixe" cellpadding="2">
+            <tr><th>{{ __('Categories Configuration', 'reservation') }}</th></tr>
+            {{ macros.checkbox_row('custom_categories', config.custom_categories, __('Use custom categories', 'reservation'), 'custom_categories_view') }}
+            {% if config.custom_categories %}
+                {{ macros.checkbox_row('use_items_types', config.use_items_types, __('Use items types when not in a custom category', 'reservation'), 'use_items_types_view') }}
+            {% endif %}
+        </table>
+        {% if config.custom_categories %}
+            <table class="tab_cadre_fixe" cellpadding="2">
+                <tr><th>{{ __('Categories customisation', 'reservation') }}</th></tr>
+                <tr>
+                    <td>
+                        <input type="hidden" name="configCategoriesForm">
+                        <input class="noEnterSubmit" onkeydown="createCategoryEnter()" type="text" id="newCategoryTitle" size="15" title="Please enter a type">
+                        <button type="button" onclick="createCategory()">{{ _x('button', 'Add') }}</button>
+                        <table class="listCustomCategories" id="categoriesContainer">
+                            <tbody>
+                                {% for category in categories %}
+                                    <tr style="min-width: 200px;" id="trConfigCategory_{{ category }}" class="listCustomCategories">
+                                        <td>{{ category }}</td>
+                                        <td><button type="button" onclick="configCategory('{{ category|e('js') }}')" class="categoryConfig">config</button></td>
+                                        <td>
+                                            <button type="button" onclick="deleteCategory('{{ category|e('js') }}')" class="categoryClose">X</button>
+                                            <input type="hidden" name="category_{{ category }}" value="{{ category }}">
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </td>
+                </tr>
+            </table>
+        {% endif %}
+
+        <table class="tab_cadre_fixe" cellpadding="2">
+            <tr><th>{{ __('ToolTip Configuration', 'reservation') }}</th></tr>
+            <tr class="tab_bg_2">
+                <td>{{ macros.checkbox('tooltip', config.tooltip, __('ToolTip', 'reservation')) }}</td>
+            </tr>
+            {% if config.tooltip %}
+                {{ macros.checkbox_row('comment', config.comment, __('Comment'), '', '') }}
+                {{ macros.checkbox_row('location', config.location, __('Location'), '', '') }}
+                {{ macros.checkbox_row('serial', config.serial, __('Serial number'), '', '') }}
+                {{ macros.checkbox_row('inventory', config.inventory, __('Inventory number'), '', '') }}
+                {{ macros.checkbox_row('group', config.group, __('Group'), '', '') }}
+                {{ macros.checkbox_row('man_model', config.man_model, __('Manufacturer') ~ ' & ' ~ __('Model'), '', '') }}
+                {{ macros.checkbox_row('status', config.status, __('Status'), '', '') }}
+            {% endif %}
+        </table>
+
+        <input type="hidden" name="reservation_filter_config" value="1">
+        <table class="tab_cadre_fixe" cellpadding="2">
+            <tr><th>{{ __('Availability filters', 'reservation') }}</th></tr>
+
+            <tr class="tab_bg_2">
+                <td>{{ macros.checkbox('filter_locations_enabled', config.filter_locations_enabled, __('Enable location filter', 'reservation')) }}</td>
+            </tr>
+            {{ macros.dropdown_row('filter_locations_default', config.filter_locations_default, {
+                none: __('No default', 'reservation'),
+                fixed: __('Selected locations', 'reservation'),
+                user_location: __('Current user location', 'reservation')
+            }, __('Default locations', 'reservation')) }}
+            {{ macros.items_row('Location', 'filter_default_locations[]', default_ids.locations_id, __('Selected locations', 'reservation')) }}
+            {{ macros.policy_row('filter_locations_unset', config.filter_locations_unset, __('Items without a location', 'reservation')) }}
+            {{ macros.policy_row('filter_locations_missing', config.filter_locations_missing, __('Item types without a location field', 'reservation')) }}
+
+            <tr class="tab_bg_2">
+                <td>{{ macros.checkbox('filter_groups_enabled', config.filter_groups_enabled, __('Enable group filter', 'reservation')) }}</td>
+            </tr>
+            {{ macros.dropdown_row('filter_groups_default', config.filter_groups_default, {
+                none: __('No default', 'reservation'),
+                fixed: __('Selected groups', 'reservation'),
+                user_groups: __('Current user groups', 'reservation')
+            }, __('Default groups', 'reservation')) }}
+            {{ macros.items_row('Group', 'filter_default_groups[]', default_ids.groups_id, __('Selected groups', 'reservation')) }}
+            {{ macros.policy_row('filter_groups_unset', config.filter_groups_unset, __('Items without an assigned group', 'reservation')) }}
+            {{ macros.policy_row('filter_groups_missing', config.filter_groups_missing, __('Item types without a group field', 'reservation')) }}
+
+            <tr class="tab_bg_2">
+                <td>{{ macros.checkbox('filter_states_enabled', config.filter_states_enabled, __('Enable status filter', 'reservation')) }}</td>
+            </tr>
+            {{ macros.items_row('State', 'filter_default_states[]', default_ids.states_id, __('Default statuses', 'reservation')) }}
+            {{ macros.policy_row('filter_states_unset', config.filter_states_unset, __('Items without a status', 'reservation')) }}
+            {{ macros.policy_row('filter_states_missing', config.filter_states_missing, __('Item types without a status field', 'reservation')) }}
+        </table>
+
+        <input class="submit" type="submit" value="{{ _x('button', 'Save') }}">
+    </div>
+</form>
