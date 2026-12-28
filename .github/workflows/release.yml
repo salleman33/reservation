@@ -37,8 +37,17 @@ jobs:
       - name: Check PHP syntax
         run: git ls-files -z '*.php' | xargs -0 -n1 php -l
 
+      - name: Regenerate the locales
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gettext
+          make locales
+
+      # The regenerated locales go into the packages, they are not committed to the repository
       - name: Build the packages
-        run: make archives REF=HEAD
+        run: |
+          git add --update locales
+          make archives REF="$(git write-tree)"
 
       - name: Keep the packages with the run
         uses: actions/upload-artifact@v7

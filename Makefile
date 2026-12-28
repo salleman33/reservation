@@ -1,6 +1,14 @@
 # Git ref (branch or tag) to package, e.g. make archives REF=v3.2.0
 REF ?= master
 
+# "locales" is also a directory
+.PHONY: locales
+
+# Update the .pot and .po files from the PHP and Twig sources, then compile the .mo files
+locales:
+	bash -e tools/extract_template.sh
+	for po in locales/*.po; do msgfmt "$$po" -o "$${po%.po}.mo" || exit 1; done
+
 archives: archivezip archivetar 
 
 archivetar:
