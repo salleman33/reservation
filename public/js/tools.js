@@ -4,7 +4,7 @@ function afficher_cacher(id) {
       document.getElementById('bouton_' + id).style.display = 'none';
    } else {
       document.getElementById(id).style.display = 'none';
-      document.getElementById('bouton_' + id).style.display = 'inline';
+      document.getElementById('bouton_' + id).style.display = '';
    }
    return true;
 }

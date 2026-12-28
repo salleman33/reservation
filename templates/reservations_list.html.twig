@@ -11,21 +11,29 @@
 {% set columns = 8 + action_columns + (checkin_enabled ? 1 : 0) %}
 {% set row_colors = {late: 'red', future: 'lightgrey'} %}
 
-{% macro item_form(id, prefix, label, select_name, hidden_name, submit_name, submit_label, form_url, items) %}
-    <li>
-        <span class="bouton" id="bouton_{{ prefix }}{{ id }}" onclick="afficher_cacher('{{ prefix }}{{ id }}');">{{ label }}</span>
+{% macro item_form(id, prefix, label, icon, select_name, hidden_name, submit_name, submit_label, form_url, items) %}
+    <div>
+        <button type="button" class="btn btn-sm btn-outline-secondary w-100 text-nowrap" id="bouton_{{ prefix }}{{ id }}" onclick="afficher_cacher('{{ prefix }}{{ id }}');">
+            <i class="ti {{ icon }} me-1"></i>{{ label }}
+        </button>
         <div id="{{ prefix }}{{ id }}" style="display:none;">
-            <form method="post" name="form" action="{{ form_url }}">
-                <select name="{{ select_name }}">
+            <form method="post" name="form" action="{{ form_url }}" class="border rounded p-2 text-start">
+                <label class="form-label mb-1" for="select_{{ prefix }}{{ id }}">{{ label }}</label>
+                <select class="form-select form-select-sm mb-2" id="select_{{ prefix }}{{ id }}" name="{{ select_name }}">
                     {% for item in items %}
                         <option value="{{ item.id }}">{{ item.label }}</option>
                     {% endfor %}
                 </select>
                 <input type="hidden" name="{{ hidden_name }}" value="{{ id }}">
-                <input type="submit" class="submit" name="{{ submit_name }}" value="{{ submit_label }}">
+                <div class="d-flex gap-1">
+                    <button type="submit" class="btn btn-sm btn-primary" name="{{ submit_name }}" value="{{ submit_label }}">
+                        <i class="ti {{ icon }} me-1"></i>{{ submit_label }}
+                    </button>
+                    <button type="button" class="btn btn-sm btn-ghost-secondary" onclick="afficher_cacher('{{ prefix }}{{ id }}');">{{ _x('button', 'Cancel') }}</button>
+                </div>
             </form>
         </div>
-    </li>
+    </div>
 {% endmacro %}
 
 {% macro edit_link(url) %}
@@ -131,10 +139,10 @@
                         {% if reservation.can_edit %}
                             {# add or replace an item #}
                             <td>
-                                <ul style="list-style: none;">
-                                    {{ _self.item_form(reservation.id, 'add', _x('button', 'Add an item'), 'add_item', 'add_item_to_reservation', 'add', _x('button', 'Add'), form_url, reservation.available_items) }}
-                                    {{ _self.item_form(reservation.id, 'replace', _x('button', 'Replace an item', 'reservation'), 'switch_item', 'switch_item_to_reservation', 'submit', _x('button', 'Save'), form_url, reservation.available_items) }}
-                                </ul>
+                                <div class="d-flex flex-column gap-1">
+                                    {{ _self.item_form(reservation.id, 'add', _x('button', 'Add an item'), 'ti-plus', 'add_item', 'add_item_to_reservation', 'add', _x('button', 'Add'), form_url, reservation.available_items) }}
+                                    {{ _self.item_form(reservation.id, 'replace', _x('button', 'Replace an item', 'reservation'), 'ti-replace', 'switch_item', 'switch_item_to_reservation', 'submit', _x('button', 'Replace'), form_url, reservation.available_items) }}
+                                </div>
                             </td>
 
                             {# edit #}
