@@ -19,4 +19,12 @@ final class ConfigTest extends ReservationTestCase
         $this->setConfig('test_option', '0');
         $this->assertSame('0', PluginReservationConfig::getConfigurationValue('test_option', 1));
     }
+
+    public function testSpecialCharactersAreKept(): void
+    {
+        $value = "l'été \"\\ 100%";
+        $this->setConfig('test_option', 'first');
+        $this->setConfig('test_option', $value);
+        $this->assertSame($value, PluginReservationConfig::getConfigurationValue('test_option'));
+    }
 }

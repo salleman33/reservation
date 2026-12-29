@@ -25,12 +25,22 @@ class PluginReservationConfig extends CommonDBTM
         return $value;
     }
 
+    /**
+     * @param string $name
+     * @param mixed $value nothing is saved if it is empty, or is not a single value
+     */
     public function setConfigurationValue($name, $value = '')
     {
         global $DB;
 
-        if ($value != '') {
-            $DB->updateOrInsert('glpi_plugin_reservation_configs', ['value' => $value], ['name' => $name]);
+        if (is_scalar($value) && $value != '') {
+            // a single query, as another user may create the same option at the same time
+            // VALUES() is deprecated in MySQL 8, and MariaDB does not support its replacement
+            $name = $DB->escape($name);
+            $value = $DB->escape((string) $value);
+            $DB->doQuery("INSERT INTO `glpi_plugin_reservation_configs` (`name`, `value`)
+                VALUES ('$name', '$value')
+                ON DUPLICATE KEY UPDATE `value` = '$value'");
         }
     }
 
