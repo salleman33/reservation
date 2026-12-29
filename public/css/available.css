@@ -1,0 +1,50 @@
+/* tab of the available hardware */
+.reservation-available-search {
+    max-width: 24rem;
+}
+
+.reservation-available-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+    gap: 1rem;
+    align-items: start;
+}
+
+.reservation-available-item {
+    position: relative;
+}
+
+.reservation-available-item:hover {
+    background-color: var(--tblr-bg-surface-secondary);
+}
+
+.reservation-available-item:has(input:checked) {
+    background-color: rgba(var(--tblr-primary-rgb), 0.12);
+}
+
+.reservation-available-text {
+    min-width: 0;
+}
+
+/* a click anywhere on the row selects the item... */
+.reservation-available-label {
+    position: absolute;
+    inset: 0;
+    cursor: pointer;
+}
+
+/* ... except on its links, also in the comment, and on its tooltip */
+.reservation-available-text a,
+.reservation-available-link {
+    position: relative;
+    z-index: 1;
+}
+
+/* the reservation button stays visible under a long list */
+.reservation-available-footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    background-color: var(--tblr-bg-surface);
+    border-top: 1px solid var(--tblr-border-color);
+}

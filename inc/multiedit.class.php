@@ -234,17 +234,19 @@ class PluginReservationMultiEdit extends CommonDBTM
             $r->getFromDB($itemID);
             $type = PluginReservationValue::toString($r->fields["itemtype"]);
             $name = NOT_AVAILABLE;
+            $icon = '';
 
             $item = getItemForItemtype($type);
             if ($item instanceof CommonDBTM) {
                 $type = $item::getTypeName();
+                $icon = $item::getIcon();
 
                 if ($item->getFromDB(PluginReservationValue::toInt($r->fields["items_id"]))) {
                     $name = $item->getName();
                 }
             }
 
-            $items[] = ['type' => $type, 'name' => $name];
+            $items[] = ['type' => $type, 'name' => $name, 'icon' => $icon];
         }
 
         $step = max(1, PluginReservationValue::toInt($CFG_GLPI['time_step'])) * MINUTE_TIMESTAMP;

@@ -3,49 +3,81 @@
  #
  # form_url    : cible du formulaire de réservation
  # begin, end  : période sélectionnée
- # show_entity : bool, affiche la colonne entité
- # categories  : liste de {name, items}, chaque item étant {id, name, url, comment, entity, tooltip}
+ # show_entity : bool, affiche l'entité
+ # categories  : liste de {name, icon, items}, chaque item étant {id, name, url, comment, entity, tooltip}
+ #
+ # La recherche, « Sélectionner tout » et le compteur sont gérés par tools.js.
  #}
-<div class="center">
-    <form name="form" method="get" action="{{ form_url }}">
-        <table class="tab_cadre" style="border-spacing:20px;">
-            <tr>
+{% if categories is empty %}
+    <div class="empty">
+        <div class="empty-icon"><i class="ti ti-calendar-off fs-1" aria-hidden="true"></i></div>
+        <p class="empty-title">{{ __('No hardware available for this period', 'reservation') }}</p>
+    </div>
+{% else %}
+    <div class="reservation-available">
+        {# hors du formulaire : la recherche ne doit pas être envoyée #}
+        <div class="input-icon reservation-available-search mb-3">
+            <span class="input-icon-addon"><i class="ti ti-search" aria-hidden="true"></i></span>
+            <input type="search" class="form-control" autocomplete="off" placeholder="{{ __('Search…') }}" aria-label="{{ __('Search…') }}">
+        </div>
+
+        <form method="get" action="{{ form_url }}">
+            <input type="hidden" name="id" value="">
+            <input type="hidden" name="begin" value="{{ begin }}">
+            <input type="hidden" name="end" value="{{ end }}">
+
+            <div class="reservation-available-grid">
                 {% for category in categories %}
-                    <td style="display:inline-block;" valign="top">
-                        <table class="tab_cadre">
-                            <tr>
-                                <th colspan="{{ show_entity ? 6 : 5 }}">{{ category.name }}</th>
-                            </tr>
+                    {# « 0 » est un nom de catégorie valide #}
+                    {% set name = category.name is same as('') ? __('Others') : category.name %}
+                    <div class="card" data-reservation-category>
+                        <div class="card-header py-2">
+                            <input type="checkbox" class="form-check-input reservation-select-all m-0 me-3" title="{{ __('Select all') }}" aria-label="{{ __('Select all') ~ ' - ' ~ name }}">
+                            <h3 class="card-title d-flex align-items-center mb-0 text-break">
+                                <i class="{{ category.icon }} me-2" aria-hidden="true"></i>{{ name }}
+                            </h3>
+                            <span class="badge bg-secondary-lt ms-auto">{{ category.items|length }}</span>
+                        </div>
+                        <ul class="list-group list-group-flush">
                             {% for item in category.items %}
-                                <tr>
-                                    <td>
-                                        {% do call('Html::showCheckbox', [{
-                                            name: 'item[' ~ item.id ~ ']',
-                                            value: item.id,
-                                            zero_on_empty: false
-                                        }]) %}
-                                    </td>
-                                    <td><a href="{{ item.url }}">{{ item.name }}</a></td>
-                                    <td>{{ item.comment|nl2br }}</td>
-                                    {% if show_entity %}
-                                        <td>{{ item.entity }}</td>
+                                <li class="list-group-item reservation-available-item d-flex align-items-center gap-3 py-2">
+                                    <input type="checkbox" class="form-check-input flex-shrink-0 m-0" id="reservation_item_{{ item.id }}" name="item[{{ item.id }}]" value="{{ item.id }}">
+                                    {# étendu à toute la ligne par available.css #}
+                                    <label class="reservation-available-label" for="reservation_item_{{ item.id }}"><span class="visually-hidden">{{ item.name }}</span></label>
+                                    <div class="reservation-available-text flex-fill">
+                                        <a class="reservation-available-link fw-medium text-break" href="{{ item.url }}">{{ item.name }}</a>
+                                        {% if show_entity %}
+                                            <div class="small text-secondary"><i class="ti ti-stack me-1" aria-hidden="true"></i>{{ item.entity }}</div>
+                                        {% endif %}
+                                        {% if item.comment %}
+                                            <div class="reservation-comment small text-secondary text-break">{{ item.comment|safe_html }}</div>
+                                        {% endif %}
+                                    </div>
+                                    {% if item.tooltip is not null %}
+                                        <span class="reservation-available-link">{% include '@reservation/item_tooltip.html.twig' with {tooltip: item.tooltip} only %}</span>
                                     {% endif %}
-                                    <td>{% include '@reservation/item_tooltip.html.twig' with {tooltip: item.tooltip} only %}</td>
-                                    <td><a title="Show Calendar" href="../../../front/reservation.php?reservationitems_id={{ item.id }}"><i class="far fa-calendar-alt"></i></a></td>
-                                </tr>
+                                    <a class="reservation-available-link btn btn-sm btn-icon btn-ghost-secondary flex-shrink-0" href="{{ path('front/reservation.php?reservationitems_id=' ~ item.id) }}" title="{{ __('Show calendar', 'reservation') }}" aria-label="{{ __('Show calendar', 'reservation') ~ ' - ' ~ item.name }}">
+                                        <i class="ti ti-calendar" aria-hidden="true"></i>
+                                    </a>
+                                </li>
                             {% endfor %}
-                        </table>
-                    </td>
+                        </ul>
+                    </div>
                 {% endfor %}
-            </tr>
-            <tr class="tab_bg_1 center">
-                <td colspan="{{ show_entity ? 5 : 4 }}">
-                    <input type="submit" value="{{ __('Create new reservation', 'reservation') }}" class="submit">
-                </td>
-            </tr>
-        </table>
-        <input type="hidden" name="id" value="">
-        <input type="hidden" name="begin" value="{{ begin }}">
-        <input type="hidden" name="end" value="{{ end }}">
-    </form>
-</div>
+            </div>
+
+            <p class="reservation-available-no-result text-center text-secondary my-4 d-none">{{ __('No results found') }}</p>
+
+            <div class="reservation-available-footer d-flex flex-wrap align-items-center justify-content-end gap-3 py-3 mt-3">
+                <span class="text-secondary" aria-live="polite">
+                    {{ __('Selected Items', 'reservation') }}
+                    <span class="badge bg-secondary-lt ms-1 reservation-selected-count">0</span>
+                </span>
+                {# activé par tools.js dès qu'un matériel est sélectionné #}
+                <button type="submit" class="btn btn-primary" disabled>
+                    <i class="ti ti-calendar-plus me-1" aria-hidden="true"></i>{{ __('Create new reservation', 'reservation') }}
+                </button>
+            </div>
+        </form>
+    </div>
+{% endif %}

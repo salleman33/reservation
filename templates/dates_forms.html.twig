@@ -1,64 +1,57 @@
 {#
+ # Choix de la période et des filtres.
+ #
  # Inspiré de templates/pages/tools/find_available_reservation.html.twig
  #}
 
 {% import 'components/form/fields_macros.html.twig' as fields %}
-{% import 'components/form/basic_inputs_macros.html.twig' as inputs %}
 
-<div id="makesearch" class="text-center mb-3">
-    <a class="btn btn-secondary" href="{{ path('front/reservation.php?reservationitems_id=0') }}">
-        <i class="{{ 'Planning'|itemtype_icon }} me-2"></i>{{ __("View calendar for all items") }}
-    </a>
-</div>
-<div id="viewresasearch" class="text-center">
-    <div class="asset mb-3">
-        <form action="{{ 'PluginReservationMenu'|itemtype_search_path }}" method="post">
-            <input type="hidden" name="_glpi_csrf_token" value="{{ csrf_token() }}"/>
-            <input type="hidden" name="reservation_filter_form" value="1"/>
-            <div class="d-flex flex-wrap">
-                <div class="col-12 col-xxl-12 flex-column">
-                    {{ inputs.submit('previousday', _x('button', 'Previous')) }}
-                    {{ inputs.submit('nextday', _x('button', 'Next')) }}
+{% set options = {is_horizontal: false, field_class: 'col-12 col-md-6 col-xl-3', mb: 'mb-0'} %}
+{% set filter_options = options|merge({multiple: true, entity: session('glpiactiveentities')}) %}
 
-                    <div class="row flex-row">
-                        {{ fields.datetimeField('date_begin', form_dates['begin'], __('Start date'), {
-                            maybeempty: false
-                        }) }}
+<form class="card reservation-period mb-3" action="{{ 'PluginReservationMenu'|itemtype_search_path }}" method="post">
+    <input type="hidden" name="_glpi_csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="reservation_filter_form" value="1">
 
-                        {{ fields.datetimeField('date_end', form_dates['end'], __('End date'), {
-                            maybeempty: false
-                        }) }}
-
-                        {{ fields.dropdownArrayField('reservation_types', _post['reservation_types'] ?? null, reservation_types, __('Item type'), {
-                            display_emptychoice: true
-                        }) }}
-
-                        {% if enabled_filters['locations_id'] %}
-                            {{ fields.dropdownField('Location', 'locations_id', filter_selections['locations_id'], __('Item location'), {
-                                multiple: true,
-                                entity: session('glpiactiveentities')
-                            }) }}
-                        {% endif %}
-
-                        {% if enabled_filters['groups_id'] %}
-                            {{ fields.dropdownField('Group', 'groups_id', filter_selections['groups_id'], __('Group'), {
-                                multiple: true,
-                                entity: session('glpiactiveentities')
-                            }) }}
-                        {% endif %}
-
-                        {% if enabled_filters['states_id'] %}
-                            {{ fields.dropdownField('State', 'states_id', filter_selections['states_id'], __('Status'), {
-                                multiple: true,
-                                entity: session('glpiactiveentities')
-                            }) }}
-                        {% endif %}
-                    </div>
-                    <div class="d-flex flex-row-reverse">
-                        {{ inputs.submit('submit', _x('button', 'Search')) }}
-                    </div>
-                </div>
-            </div>
-        </form>
+    <div class="card-header py-2 flex-wrap gap-2">
+        <h3 class="card-title d-flex align-items-center mb-0">
+            <i class="ti ti-calendar-search me-2" aria-hidden="true"></i>{{ __('Period and filters', 'reservation') }}
+        </h3>
+        <a class="btn btn-sm btn-outline-secondary ms-auto" href="{{ path('front/reservation.php?reservationitems_id=0') }}">
+            <i class="ti ti-calendar me-1" aria-hidden="true"></i>{{ __('View calendar for all items') }}
+        </a>
     </div>
-</div>
+
+    <div class="card-body">
+        <div class="row g-3">
+            {{ fields.datetimeField('date_begin', form_dates['begin'], __('Start date'), options|merge({maybeempty: false})) }}
+            {{ fields.datetimeField('date_end', form_dates['end'], __('End date'), options|merge({maybeempty: false})) }}
+            {{ fields.dropdownArrayField('reservation_types', _post['reservation_types'] ?? null, reservation_types, __('Item type'), options|merge({display_emptychoice: true})) }}
+
+            {% if enabled_filters['locations_id'] %}
+                {{ fields.dropdownField('Location', 'locations_id', filter_selections['locations_id'], __('Item location'), filter_options) }}
+            {% endif %}
+            {% if enabled_filters['groups_id'] %}
+                {{ fields.dropdownField('Group', 'groups_id', filter_selections['groups_id'], __('Group'), filter_options) }}
+            {% endif %}
+            {% if enabled_filters['states_id'] %}
+                {{ fields.dropdownField('State', 'states_id', filter_selections['states_id'], __('Status'), filter_options) }}
+            {% endif %}
+        </div>
+    </div>
+
+    {# « Rechercher » est le premier bouton du formulaire : c'est lui que la touche Entrée active #}
+    <div class="card-footer d-flex flex-row-reverse flex-wrap justify-content-between gap-2 py-2">
+        <button type="submit" class="btn btn-primary" name="submit" value="1">
+            <i class="ti ti-search me-1" aria-hidden="true"></i>{{ _x('button', 'Search') }}
+        </button>
+        <div class="btn-group">
+            <button type="submit" class="btn btn-outline-secondary" name="previousday" value="1">
+                <i class="ti ti-chevron-left me-1" aria-hidden="true"></i>{{ __('Previous day', 'reservation') }}
+            </button>
+            <button type="submit" class="btn btn-outline-secondary" name="nextday" value="1">
+                {{ __('Next day', 'reservation') }}<i class="ti ti-chevron-right ms-1" aria-hidden="true"></i>
+            </button>
+        </div>
+    </div>
+</form>

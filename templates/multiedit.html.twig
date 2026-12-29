@@ -3,78 +3,94 @@
  #
  # form_url          : cible du formulaire
  # reservation_ids   : identifiants des réservations
- # items             : liste de {type, name}
+ # items             : liste de {type, name, icon}
  # users_id          : identifiant de l'utilisateur
  # user_name         : nom de l'utilisateur
  # begin, end        : période commune
  # duration          : durée présélectionnée en secondes (0 pour saisir une date de fin)
- # comment           : commentaire
+ # comment           : commentaire, peut contenir du HTML
  # can_purge         : bool
  # can_update        : bool
  #}
+{% import 'components/form/fields_macros.html.twig' as fields %}
+{% import '@reservation/config_macros.html.twig' as macros %}
+
 {% set rand = random() %}
 {% set end_id = 'date_end' ~ rand %}
 {% set end_url = config('root_doc') ~ '/ajax/planningend.php' %}
 {% set end_params = {duration: '__VALUE__', end: end, name: 'resa[end]'} %}
 
-<div class="center">
-    <form method="post" name="form" action="{{ form_url }}">
-        {% for id in reservation_ids %}
-            <input type="hidden" name="resa_ids[{{ id }}]" value="{{ id }}">
-        {% endfor %}
-        <input type="hidden" name="users_id" value="{{ users_id }}">
-        <table class="tab_cadre" width="700px">
-            <tr><th colspan="2">{{ __('Update multiple items', 'reservation') }}</th></tr>
-            <tr class="tab_bg_1">
-                <td>{{ _n('Item', 'Items', items|length) }}</td>
-                <td>
+{% set options = {is_horizontal: false, field_class: 'col-12 col-md-6', mb: 'mb-0'} %}
+
+<form class="card reservation-multiedit mx-auto" method="post" action="{{ form_url }}">
+    {% for id in reservation_ids %}
+        <input type="hidden" name="resa_ids[{{ id }}]" value="{{ id }}">
+    {% endfor %}
+    <input type="hidden" name="users_id" value="{{ users_id }}">
+
+    {{ macros.card_header(__('Update multiple items', 'reservation'), 'ti ti-calendar-event') }}
+
+    <div class="card-body">
+        <div class="row g-3">
+            <div class="col-12 col-md-6">
+                <div class="form-label">{{ _n('Item', 'Items', items|length) }}</div>
+                <ul class="list-group">
                     {% for item in items %}
-                        <span class="b">{{ __('%1$s - %2$s')|format(item.type, item.name) }}</span><br>
+                        <li class="list-group-item d-flex align-items-center gap-2 py-2">
+                            <i class="{{ item.icon }} text-secondary" aria-hidden="true"></i>
+                            <span class="fw-medium text-break">{{ item.name }}</span>
+                            <span class="small text-secondary ms-auto">{{ item.type }}</span>
+                        </li>
                     {% endfor %}
-                </td>
-            </tr>
-            <tr class="tab_bg_2">
-                <td>{{ __('By') }}</td>
-                <td>{{ user_name }}</td>
-            </tr>
-            <tr class="tab_bg_2">
-                <td>{{ __('Start date') }}</td>
-                <td>{% do call('Html::showDateTimeField', ['resa[begin]', {value: begin, maybeempty: false}]) %}</td>
-            </tr>
-            <tr class="tab_bg_2">
-                <td>{{ __('Duration') }}</td>
-                <td>
-                    {% do call('Dropdown::showTimeStamp', ['resa[_duration]', {
-                        min: 0,
-                        max: 24 * constant('HOUR_TIMESTAMP'),
-                        value: duration,
-                        emptylabel: __('Specify an end date'),
-                        rand: rand
-                    }]) %}
-                    <br>
-                    <div id="{{ end_id }}"></div>
-                    {% do call('Ajax::updateItemOnSelectEvent', ['dropdown_resa[_duration]' ~ rand, end_id, end_url, end_params]) %}
-                    {% if duration == 0 %}
-                        {% do call('Ajax::updateItem', [end_id, end_url, end_params|merge({duration: 0})]) %}
-                    {% endif %}
-                </td>
-            </tr>
-            <tr class="tab_bg_2">
-                <td>{{ __('Comments') }}</td>
-                <td><textarea name="comment" rows="8" cols="60">{{ comment }}</textarea></td>
-            </tr>
-            <tr class="tab_bg_2">
-                {% if can_purge %}
-                    <td class="top center">
-                        <input type="submit" name="purge" value="{{ _x('button', 'Delete permanently') }}" class="submit">
-                    </td>
+                </ul>
+            </div>
+            <div class="col-12 col-md-6">
+                <div class="form-label">{{ __('By') }}</div>
+                <div class="form-control-plaintext"><i class="ti ti-user me-1" aria-hidden="true"></i>{{ user_name }}</div>
+            </div>
+
+            {{ fields.datetimeField('resa[begin]', begin, __('Start date'), options|merge({maybeempty: false})) }}
+            {% set duration_field %}
+                {% do call('Dropdown::showTimeStamp', ['resa[_duration]', {
+                    min: 0,
+                    max: 24 * constant('HOUR_TIMESTAMP'),
+                    value: duration,
+                    emptylabel: __('Specify an end date'),
+                    width: '100%',
+                    rand: rand
+                }]) %}
+                {# date de fin, si la durée n'est pas choisie dans la liste #}
+                <div class="mt-2" id="{{ end_id }}"></div>
+                {% do call('Ajax::updateItemOnSelectEvent', ['dropdown_resa__duration_' ~ rand, end_id, end_url, end_params]) %}
+                {% if duration == 0 %}
+                    {% do call('Ajax::updateItem', [end_id, end_url, end_params|merge({duration: 0})]) %}
                 {% endif %}
-                {% if can_update %}
-                    <td class="top center">
-                        <input type="submit" name="update" value="{{ _x('button', 'Save') }}" class="submit">
-                    </td>
-                {% endif %}
-            </tr>
-        </table>
-    </form>
-</div>
+            {% endset %}
+            {{ fields.field('resa[_duration]', duration_field, __('Duration'), options|merge({id: 'dropdown_resa__duration_' ~ rand})) }}
+
+            {{ fields.textareaField('comment', comment, __('Comments'), options|merge({
+                field_class: 'col-12',
+                enable_richtext: true,
+                enable_images: false,
+                rows: 8
+            })) }}
+        </div>
+    </div>
+
+    {# « Sauvegarder » est le premier bouton du formulaire : c'est lui que la touche Entrée active, pas la suppression #}
+    <div class="card-footer d-flex flex-row-reverse flex-wrap gap-2">
+        {% if can_update %}
+            <button type="submit" class="btn btn-primary" name="update" value="1">
+                <i class="ti ti-device-floppy me-1" aria-hidden="true"></i>{{ _x('button', 'Save') }}
+            </button>
+        {% endif %}
+        {% if can_purge %}
+            <button type="submit" class="btn btn-outline-danger" name="purge" value="1">
+                <i class="ti ti-trash me-1" aria-hidden="true"></i>{{ _x('button', 'Delete permanently') }}
+            </button>
+        {% endif %}
+        <a class="btn btn-ghost-secondary me-auto" href="{{ 'PluginReservationMenu'|itemtype_search_path }}">
+            <i class="ti ti-arrow-back-up me-1" aria-hidden="true"></i>{{ _x('button', 'Cancel') }}
+        </a>
+    </div>
+</form>

@@ -457,3 +457,51 @@ msgstr ""
 #: templates/config_category.html.twig
 msgid "Move down"
 msgstr ""
+
+#: templates/available_items.html.twig
+msgid "No hardware available for this period"
+msgstr ""
+
+#: templates/available_items.html.twig
+msgid "Show calendar"
+msgstr ""
+
+#: templates/reservations_list.html.twig
+msgid "Acknowledge"
+msgstr ""
+
+#: templates/reservations_list.html.twig
+msgid "Acknowledged"
+msgstr ""
+
+#: templates/reservations_list.html.twig
+msgid "Departure"
+msgstr ""
+
+#: templates/reservations_list.html.twig
+msgid "Return"
+msgstr ""
+
+#: templates/reservations_list.html.twig
+msgid "No reservation for this period"
+msgstr ""
+
+#: templates/reservations_list.html.twig
+msgid "Upcoming"
+msgstr ""
+
+#: templates/reservations_list.html.twig
+msgid "E-mail sent"
+msgstr ""
+
+#: templates/dates_forms.html.twig
+msgid "Period and filters"
+msgstr ""
+
+#: templates/dates_forms.html.twig
+msgid "Previous day"
+msgstr ""
+
+#: templates/dates_forms.html.twig
+msgid "Next day"
+msgstr ""

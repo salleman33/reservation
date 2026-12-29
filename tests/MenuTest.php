@@ -55,6 +55,45 @@ final class MenuTest extends ReservationTestCase
         $this->assertStringContainsString('<td class="showIfMultiEditEnabled" rowspan="3">', $tab);
     }
 
+    public function testStateAndActionsOfTheReservations(): void
+    {
+        $this->setConfig('checkin', '1');
+        $this->selectPeriod('now', '+1 day');
+        $this->createReservation($this->createReservableComputer('late'), '-3 hours', '-1 hour');
+        $id = $this->createReservation($this->createReservableComputer('current'), '-1 hour', '+2 hours')->getID();
+        $this->selectPeriod('-1 day', '+1 day');
+
+        $tab = $this->getTab(1);
+        $this->assertSame(1, substr_count($tab, 'reservation-late'));
+        foreach (['checkin', 'checkout'] as $action) {
+            // the cell is updated by sendReservationAction() in tools.js
+            $this->assertStringContainsString('data-reservation-cell="' . $action . '-' . $id . '"', $tab);
+            $this->assertStringContainsString('data-reservation-action="' . $action . '" data-reservation-id="' . $id . '"', $tab);
+        }
+        $this->assertStringContainsString('name="add_item_to_reservation" value="' . $id . '"', $tab);
+        $this->assertStringContainsString('name="switch_item_to_reservation" value="' . $id . '"', $tab);
+    }
+
+    public function testCommentsAreShownAsRichText(): void
+    {
+        $this->selectPeriod('now', '+1 day');
+        $reservation = $this->createReservation($this->createReservableComputer('pc'), '+1 hour', '+2 hours');
+        $this->assertTrue($reservation->update([
+            'id' => $reservation->getID(),
+            'comment' => '<p>for <strong>training</strong></p><script>alert(1)</script>',
+        ]));
+
+        $tab = $this->getTab(1);
+        $this->assertStringContainsString('<strong>training</strong>', $tab);
+        $this->assertStringNotContainsString('alert(1)', $tab);
+    }
+
+    public function testNoReservation(): void
+    {
+        $this->selectPeriod('+100 days', '+101 days');
+        $this->assertStringContainsString('No reservation for this period', $this->getTab(1));
+    }
+
     public function testReservationOfADeletedItemIsNotShown(): void
     {
         global $DB;
@@ -89,6 +128,43 @@ final class MenuTest extends ReservationTestCase
         $tab = $this->getTab(2);
         $this->assertMatchesRegularExpression('/Laptops.*zz first.*aa second.*uncategorized/s', $tab);
         $this->assertStringNotContainsString('reserved<', $tab);
+    }
+
+    public function testCategoryCanBeNamedZero(): void
+    {
+        $this->setConfig('custom_categories', '1');
+        $this->selectPeriod('+1 hour', '+2 hours');
+        $id = $this->createReservableComputer('pc');
+        $this->setCategories('0');
+        $this->setCategoryItems('0', [$id]);
+
+        $this->assertMatchesRegularExpression('#</i>0\s*</h3>#', $this->getTab(2));
+    }
+
+    public function testAvailableHardwareCanBeSelected(): void
+    {
+        $this->selectPeriod('+1 hour', '+2 hours');
+        $id = $this->createReservableComputer('<b>pc</b>');
+
+        $tab = $this->getTab(2);
+        // read by front/reservation.form.php of GLPI
+        $this->assertStringContainsString('name="item[' . $id . ']" value="' . $id . '"', $tab);
+        $this->assertStringContainsString('name="begin" value="' . $this->date('+1 hour') . '"', $tab);
+        $this->assertStringContainsString('name="end" value="' . $this->date('+2 hours') . '"', $tab);
+        $this->assertStringContainsString('front/reservation.php?reservationitems_id=' . $id . '"', $tab);
+        $this->assertStringNotContainsString('<b>pc</b>', $tab);
+    }
+
+    public function testNoAvailableHardware(): void
+    {
+        global $DB;
+
+        $DB->update(ReservationItem::getTable(), ['is_active' => 0], ['is_active' => 1]);
+        $this->selectPeriod('+1 hour', '+2 hours');
+
+        $tab = $this->getTab(2);
+        $this->assertStringContainsString('No hardware available for this period', $tab);
+        $this->assertStringNotContainsString('<form', $tab);
     }
 
     public function testTooltipShowsTheChosenFields(): void

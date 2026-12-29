@@ -1,14 +1,3 @@
-function afficher_cacher(id) {
-   if (document.getElementById(id).style.display == 'none') {
-      document.getElementById(id).style.display = 'inline';
-      document.getElementById('bouton_' + id).style.display = 'none';
-   } else {
-      document.getElementById(id).style.display = 'none';
-      document.getElementById('bouton_' + id).style.display = '';
-   }
-   return true;
-}
-
 // Show the options which depend on a switch, or on a given value of a select, of the configuration page
 $(document).on('change', '[data-reservation-toggle]', function () {
    const visible = this.type === 'checkbox' ? this.checked : this.value === this.dataset.reservationToggleValue;
@@ -34,11 +23,11 @@ $(document).on('submit', '#formPluginReservationConfigs', function () {
  * The templates name the action in data-reservation-action, and its parameters in other data attributes.
  */
 const reservationActions = {
-   toggleItemForm: (element) => afficher_cacher(element.dataset.reservationTarget),
+   closeItemForm: (element) => closeItemForm(element),
    makeAChange: (element) => makeAChange(element.dataset.reservationUrl),
-   checkin: (element) => checkin(element.dataset.reservationId),
-   checkout: (element) => checkout(element.dataset.reservationId),
-   mailuser: (element) => mailuser(element.dataset.reservationId),
+   checkin: (element) => sendReservationAction(element, 'checkin'),
+   checkout: (element) => sendReservationAction(element, 'checkout'),
+   mailuser: (element) => sendReservationAction(element, 'mailuser'),
    createCategory: () => createCategory(),
    configCategory: (element) => configCategory(element),
    deleteCategory: (element) => deleteCategory(element),
@@ -60,6 +49,65 @@ $(document).on('change', '.allowMultipleEditCheckbox', function () {
 });
 
 $(document).on('keydown', '#newCategoryTitle', createCategoryEnter);
+
+// Available hardware: selection of the items
+$(document).on('change', '.reservation-available-item input', function () {
+   updateAvailableItems(this.closest('.reservation-available'));
+});
+
+$(document).on('change', '.reservation-select-all', function () {
+   // only the items which are shown by the search
+   this.closest('[data-reservation-category]')
+      .querySelectorAll('.reservation-available-item:not(.d-none) input')
+      .forEach((input) => {
+         input.checked = this.checked;
+      });
+   updateAvailableItems(this.closest('.reservation-available'));
+});
+
+$(document).on('input', '.reservation-available-search input', function () {
+   updateAvailableItems(this.closest('.reservation-available'));
+});
+
+// The browser can restore the checked items when the user comes back to the page
+$(window).on('pageshow', function () {
+   document.querySelectorAll('.reservation-available').forEach(updateAvailableItems);
+});
+
+/**
+ * Apply the search, then update the "select all" checkboxes, the number of selected items and the button
+ */
+function updateAvailableItems(container) {
+   const normalize = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+   const search = normalize(container.querySelector('.reservation-available-search input').value.trim());
+
+   let has_result = false;
+   container.querySelectorAll('[data-reservation-category]').forEach((category) => {
+      const in_title = normalize(category.querySelector('.card-title').textContent).includes(search);
+      const items = Array.from(category.querySelectorAll('.reservation-available-item'));
+      items.forEach((item) => {
+         // the selected items stay visible, because they are sent with the form
+         const visible = in_title
+            || item.querySelector('input').checked
+            || normalize(item.querySelector('.reservation-available-text').textContent).includes(search);
+         item.classList.toggle('d-none', !visible);
+      });
+
+      const shown = items.filter((item) => !item.classList.contains('d-none'));
+      const checked = shown.filter((item) => item.querySelector('input').checked);
+      category.classList.toggle('d-none', shown.length === 0);
+      has_result = has_result || shown.length > 0;
+
+      const select_all = category.querySelector('.reservation-select-all');
+      select_all.checked = shown.length > 0 && checked.length === shown.length;
+      select_all.indeterminate = checked.length > 0 && checked.length < shown.length;
+   });
+   container.querySelector('.reservation-available-no-result').classList.toggle('d-none', has_result);
+
+   const count = container.querySelectorAll('.reservation-available-item input:checked').length;
+   container.querySelector('.reservation-selected-count').textContent = count;
+   container.querySelector('button[type="submit"]').disabled = count === 0;
+}
 
 function createCategoryEnter(event) {
    if (event.key === 'Enter') {
@@ -209,44 +257,37 @@ function onClickAllowMultipleEditCheckbox(checkbox) {
 }
 
 
-function checkin(resa_id) {
-   $.ajax({
-      type: "GET",
-      url: window.location.origin + window.location.pathname+'/../query.php',
-      data: "checkin="+resa_id,
-      success: function() {
-         document.getElementById('checkin'+resa_id).innerHTML = "checked in !";
-      },
-      error: function() {
-         document.getElementById('checkin'+resa_id).innerHTML = "error...";
-      }
-   });
+// Hide the form which adds or replaces an item
+function closeItemForm(button) {
+   const toggle = button.closest('.dropdown').querySelector('[data-bs-toggle="dropdown"]');
+   bootstrap.Dropdown.getOrCreateInstance(toggle).hide();
 }
 
-function checkout(resa_id) {
+/**
+ * Checkin, checkout, or send an e-mail for a reservation
+ */
+function sendReservationAction(button, action) {
+   const id = button.dataset.reservationId;
+   button.disabled = true;
    $.ajax({
       type: "GET",
       url: window.location.origin + window.location.pathname+'/../query.php',
-      data: "checkout="+resa_id,
+      data: {[action]: id},
       success: function() {
-         document.getElementById('checkout'+resa_id).innerHTML = "checked out !";
+         // the same reservation can be shown in several tabs
+         document.querySelectorAll(`[data-reservation-cell="${action}-${id}"]`).forEach((cell) => {
+            const icon = document.createElement('i');
+            icon.className = 'ti ti-check me-1';
+            icon.setAttribute('aria-hidden', 'true');
+            const done = document.createElement('span');
+            done.className = 'text-success';
+            done.append(icon, button.dataset.reservationDone);
+            cell.replaceChildren(done);
+         });
       },
       error: function() {
-         document.getElementById('checkout'+resa_id).innerHTML = "error...";
-      }
-   });
-}
-
-function mailuser(resa_id) {
-   $.ajax({
-      type: "GET",
-      url: window.location.origin + window.location.pathname+'/../query.php',
-      data: "mailuser="+resa_id,
-      success: function() {
-         document.getElementById('mailed'+resa_id).innerHTML = "mail sent";
-      },
-      error: function() {
-         document.getElementById('mailed'+resa_id).innerHTML = "error...";
+         button.disabled = false;
+         glpi_toast_error(__('An error occurred'));
       }
    });
 }

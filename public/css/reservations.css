@@ -1,0 +1,42 @@
+/* tabs of the reservations */
+.reservation-list .reservation-user th {
+    background-color: var(--tblr-bg-surface-secondary);
+    color: inherit;
+    font-size: inherit;
+    text-transform: none;
+}
+
+.reservation-list .table > :not(caption) > * > * {
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+}
+
+.reservation-list .table > :not(caption) > * > :first-child:not([rowspan]) {
+    padding-left: 1rem;
+}
+
+.reservation-list td.reservation-late {
+    box-shadow: inset 3px 0 0 var(--tblr-red);
+}
+
+.reservation-list td.reservation-future {
+    box-shadow: inset 3px 0 0 var(--tblr-secondary);
+}
+
+.reservation-item-form {
+    width: 18rem;
+}
+
+/* the comments are rich text, in paragraphs */
+.reservation-comment p {
+    margin-bottom: 0.25rem;
+}
+
+.reservation-comment p:last-child {
+    margin-bottom: 0;
+}
+
+/* page which edits several reservations */
+.reservation-multiedit {
+    max-width: 60rem;
+}

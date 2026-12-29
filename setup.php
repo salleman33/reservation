@@ -7,7 +7,7 @@ use function Safe\define;
 
 define('PLUGIN_RESERVATION_GLPI_MIN_VERSION', '12.0.0');
 define('PLUGIN_RESERVATION_GLPI_MAX_VERSION', '12.0.99');
-define('PLUGIN_RESERVATION_VERSION', '3.4.0');
+define('PLUGIN_RESERVATION_VERSION', '3.5.0');
 
 /**
  * Called by GLPI before the session is started
@@ -34,7 +34,7 @@ function plugin_init_reservation()
     Firewall::addPluginStrategyForLegacyScripts('reservation', '#^/apirest\.php(/|$)#', Firewall::STRATEGY_NO_CHECK);
 
     $PLUGIN_HOOKS['csrf_compliant']['reservation'] = true;
-    $PLUGIN_HOOKS['add_css']['reservation'] = ['css/views.css', 'css/config.css'];
+    $PLUGIN_HOOKS['add_css']['reservation'] = ['css/views.css', 'css/config.css', 'css/available.css', 'css/reservations.css'];
     $PLUGIN_HOOKS['add_javascript']['reservation'] = ['js/tools.js'];
     $PLUGIN_HOOKS['config_page']['reservation'] = 'front/config.form.php';
     $PLUGIN_HOOKS['item_add']['reservation'] = ['Reservation' => 'plugin_item_add_reservation'];

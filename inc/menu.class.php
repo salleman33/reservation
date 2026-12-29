@@ -117,7 +117,7 @@ function getModelFromItem(CommonDBTM $item): string
  * @phpstan-import-type ItemRow from PluginReservationReservation
  * @phpstan-import-type CategoryItemRow from PluginReservationCategory
  *
- * @phpstan-type Category array{name: string, items: list<array<string, mixed>>}
+ * @phpstan-type Category array{name: string, icon: string, items: list<array<string, mixed>>}
  */
 class PluginReservationMenu extends CommonGLPI
 {
@@ -665,7 +665,7 @@ class PluginReservationMenu extends CommonGLPI
                     },
                 );
                 if ($category_items !== []) {
-                    $categories[] = self::getCategory($category_name, PluginReservationCategory::sortItemsByPriority($category_items));
+                    $categories[] = self::getCategory($category_name, 'ti ti-category', PluginReservationCategory::sortItemsByPriority($category_items));
                 }
             }
         }
@@ -682,7 +682,7 @@ class PluginReservationMenu extends CommonGLPI
             return array_merge($categories, self::getItemsInTypesCategories($remaining_items));
         }
         if ($remaining_items !== []) {
-            $categories[] = self::getCategory('', $remaining_items);
+            $categories[] = self::getCategory('', 'ti ti-category', $remaining_items);
         }
         return $categories;
     }
@@ -703,7 +703,7 @@ class PluginReservationMenu extends CommonGLPI
                 },
             );
             if ($type_items !== []) {
-                $categories[] = self::getCategory($itemtype::getTypeName(), $type_items);
+                $categories[] = self::getCategory($itemtype::getTypeName(Session::getPluralNumber()), $itemtype::getIcon(), $type_items);
             }
         }
         return $categories;
@@ -716,7 +716,7 @@ class PluginReservationMenu extends CommonGLPI
      *
      * @return Category
      */
-    private static function getCategory(string $category_name, array $category_items): array
+    private static function getCategory(string $category_name, string $icon, array $category_items): array
     {
         $showentity = Session::isMultiEntitiesMode();
 
@@ -734,6 +734,6 @@ class PluginReservationMenu extends CommonGLPI
             ];
         }
 
-        return ['name' => $category_name, 'items' => $items];
+        return ['name' => $category_name, 'icon' => $icon, 'items' => $items];
     }
 }
