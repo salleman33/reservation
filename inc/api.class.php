@@ -2,14 +2,14 @@
 
 use Glpi\Api\APIRest;
 
-if (!defined('GLPI_ROOT')) {
-    die("Sorry. You can't access directly to this file");
-}
+use function Safe\preg_match;
 
 /**
  * REST API of the plugin, see apirest.md
  *
  * Sessions, tokens, parameters and responses are handled by the GLPI REST API (v1).
+ *
+ * @phpstan-import-type ReservationRow from PluginReservationReservation
  */
 class PluginReservationApi extends APIRest
 {
@@ -20,14 +20,17 @@ class PluginReservationApi extends APIRest
 
     public function call()
     {
-        $this->request_uri = $_SERVER['REQUEST_URI'];
-        $this->verb = $_SERVER['REQUEST_METHOD'];
+        $this->request_uri = PluginReservationValue::toString($_SERVER['REQUEST_URI'] ?? '');
+        $this->verb = PluginReservationValue::toString($_SERVER['REQUEST_METHOD'] ?? '');
 
         // GLPI serves this script through its own index.php, so PATH_INFO can't be used
-        $path = (string) parse_url($this->request_uri, PHP_URL_PATH);
-        $path = preg_replace('#^.*?/apirest\.php(/api(?=/))?#', '', $path);
-        $this->url_elements = explode('/', trim($path, '/'));
-        $resource = $this->url_elements[0];
+        $path = explode('?', $this->request_uri, 2)[0];
+        if (preg_match('#^.*?/apirest\.php(?:/api(?=/))?(.*)$#', $path, $matches)) {
+            $path = PluginReservationValue::toString($matches[1]);
+        }
+        $url_elements = explode('/', trim($path, '/'));
+        $this->url_elements = $url_elements;
+        $resource = $url_elements[0];
         $is_inline_doc = $resource === '' || $resource === 'api';
 
         $this->cors();
@@ -124,7 +127,7 @@ class PluginReservationApi extends APIRest
 
         $response = [];
         foreach ($reservations as $reservation) {
-            $response[] = $this->getReservationItemData((int) $reservation['reservationitems_id']);
+            $response[] = $this->getReservationItemData($reservation['reservationitems_id']);
         }
         $this->returnResponse($response);
     }
@@ -145,7 +148,7 @@ class PluginReservationApi extends APIRest
 
         $response = [];
         foreach ($items as $item) {
-            $response[] = $this->getReservationItemData((int) $item['id'], [
+            $response[] = $this->getReservationItemData($item['id'], [
                 'category' => [
                     'id' => $item['category_id'],
                     'name' => $item['category_name'],
@@ -166,10 +169,10 @@ class PluginReservationApi extends APIRest
         $id = $this->getAccessibleItemId();
 
         $category_id = PluginReservationCategory_Item::getCategoryId($id);
-        if (empty($category_id)) {
+        if ($category_id === null) {
             $this->messageNotfoundError();
         }
-        $this->returnResponse([(int) $category_id]);
+        $this->returnResponse([$category_id]);
     }
 
     private function currentReservation(): void
@@ -232,6 +235,9 @@ class PluginReservationApi extends APIRest
         }
 
         $id = $reservations[0]['reservations_id'];
+        if (!PluginReservationReservation::canManageReservationsOf($reservations[0]['users_id'])) {
+            $this->messageRightError();
+        }
         try {
             $success = PluginReservationReservation::checkinReservation($id);
             $message = $success ? '' : 'error in glpi !';
@@ -262,6 +268,9 @@ class PluginReservationApi extends APIRest
         }
 
         $id = $reservations[0]['reservations_id'];
+        if (!PluginReservationReservation::canManageReservationsOf($reservations[0]['users_id'])) {
+            $this->messageRightError();
+        }
         try {
             PluginReservationReservation::checkoutReservation($id);
         } catch (Exception $e) {
@@ -278,7 +287,7 @@ class PluginReservationApi extends APIRest
         if ($this->verb !== 'GET') {
             $this->returnResponse('Use GET request !', 400);
         }
-        if (!Session::haveRightsOr('reservation', [READ, ReservationItem::RESERVEANITEM, CREATE, UPDATE, DELETE])) {
+        if (!Session::haveRightsOr(Reservation::$rightname, [READ, ReservationItem::RESERVEANITEM, CREATE, UPDATE, DELETE])) {
             $this->messageRightError();
         }
     }
@@ -295,7 +304,7 @@ class PluginReservationApi extends APIRest
         if (PluginReservationConfig::getConfigurationValue('read_make_access')) {
             $rights = [READ, ReservationItem::RESERVEANITEM, CREATE, UPDATE, DELETE, PURGE];
         }
-        if (!Session::haveRightsOr('reservation', $rights)) {
+        if (!Session::haveRightsOr(Reservation::$rightname, $rights)) {
             $this->messageRightError();
         }
     }
@@ -309,6 +318,10 @@ class PluginReservationApi extends APIRest
 
     /**
      * Get the reservations matching some criteria on items that the user can access, the oldest first
+     *
+     * @param array<mixed> $filters
+     *
+     * @return list<ReservationRow>
      */
     private function findReservations(array $filters): array
     {
@@ -317,10 +330,13 @@ class PluginReservationApi extends APIRest
 
         return array_values(array_filter(
             $reservations,
-            fn(array $reservation): bool => $this->canAccessItem((int) $reservation['reservationitems_id']),
+            fn(array $reservation): bool => $this->canAccessItem($reservation['reservationitems_id']),
         ));
     }
 
+    /**
+     * @param array<mixed> $filters
+     */
     private function returnFirstReservation(array $filters): void
     {
         $reservations = $this->findReservations($filters);
@@ -332,21 +348,29 @@ class PluginReservationApi extends APIRest
         $reservation->getFromDB($reservations[0]['reservations_id']);
         $this->returnResponse($reservation->fields + [
             'links' => [
-                ['rel' => 'ReservationItem', 'href' => self::$api_url . '/ReservationItem/' . $reservation->fields['reservationitems_id']],
-                ['rel' => 'User', 'href' => self::$api_url . '/User/' . $reservation->fields['users_id']],
+                ['rel' => 'ReservationItem', 'href' => self::$api_url . '/ReservationItem/' . $reservations[0]['reservationitems_id']],
+                ['rel' => 'User', 'href' => self::$api_url . '/User/' . $reservations[0]['users_id']],
             ],
         ]);
     }
 
+    /**
+     * @param array<string, mixed> $additional_data
+     *
+     * @return array<string, mixed>
+     */
     private function getReservationItemData(int $id, array $additional_data = []): array
     {
         $item = new ReservationItem();
         $item->getFromDB($id);
+        $itemtype = PluginReservationValue::toString($item->fields['itemtype']);
+        $items_id = PluginReservationValue::toInt($item->fields['items_id']);
+        $entities_id = PluginReservationValue::toInt($item->fields['entities_id']);
 
         return $item->fields + $additional_data + [
             'links' => [
-                ['rel' => 'Entity', 'href' => self::$api_url . '/Entity/' . $item->fields['entities_id']],
-                ['rel' => $item->fields['itemtype'], 'href' => self::$api_url . '/' . $item->fields['itemtype'] . '/' . $item->fields['items_id']],
+                ['rel' => 'Entity', 'href' => self::$api_url . '/Entity/' . $entities_id],
+                ['rel' => $itemtype, 'href' => self::$api_url . '/' . $itemtype . '/' . $items_id],
             ],
         ];
     }
@@ -355,7 +379,7 @@ class PluginReservationApi extends APIRest
     {
         $item = new ReservationItem();
         return $item->getFromDB($id)
-            && Session::haveAccessToEntity($item->fields['entities_id'], (bool) $item->fields['is_recursive']);
+            && Session::haveAccessToEntity(PluginReservationValue::toInt($item->fields['entities_id']), (bool) $item->fields['is_recursive']);
     }
 
     /**
@@ -388,15 +412,16 @@ class PluginReservationApi extends APIRest
      */
     private function getPeriod(): array
     {
-        $period = [];
-        foreach (['begin', 'end'] as $name) {
-            $date = $this->parseDate($this->parameters[$name] ?? null);
-            if ($date === null) {
-                $this->missingParameterError($name);
-            }
-            $period[] = $date;
+        return [$this->getDate('begin'), $this->getDate('end')];
+    }
+
+    private function getDate(string $name): string
+    {
+        $date = $this->parseDate($this->parameters[$name] ?? null);
+        if ($date === null) {
+            $this->missingParameterError($name);
         }
-        return $period;
+        return $date;
     }
 
     /**
@@ -423,9 +448,10 @@ class PluginReservationApi extends APIRest
         return null;
     }
 
-    private function missingParameterError(string $name): void
+    private function missingParameterError(string $name): never
     {
         $this->returnError(__('missing params') . ' : ' . $name, 400, 'ERROR_METHOD_NOT_ALLOWED');
+        throw new LogicException('returnError() ends the script');
     }
 
     private function resourceNotFoundError(): void

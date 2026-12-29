@@ -3,9 +3,11 @@
 use Glpi\Http\Firewall;
 use Glpi\Http\SessionManager;
 
+use function Safe\define;
+
 define('PLUGIN_RESERVATION_GLPI_MIN_VERSION', '12.0.0');
 define('PLUGIN_RESERVATION_GLPI_MAX_VERSION', '12.0.99');
-define('PLUGIN_RESERVATION_VERSION', '3.3.0');
+define('PLUGIN_RESERVATION_VERSION', '3.4.0');
 
 /**
  * Called by GLPI before the session is started
@@ -25,14 +27,14 @@ function plugin_reservation_boot()
  */
 function plugin_init_reservation()
 {
+    /** @var array<string, array<string, mixed>> $PLUGIN_HOOKS */
     global $PLUGIN_HOOKS;
 
     // The API checks the session token itself
     Firewall::addPluginStrategyForLegacyScripts('reservation', '#^/apirest\.php(/|$)#', Firewall::STRATEGY_NO_CHECK);
 
     $PLUGIN_HOOKS['csrf_compliant']['reservation'] = true;
-    $PLUGIN_HOOKS['add_css']['reservation'][] = "css/views.css";
-    $PLUGIN_HOOKS['add_css']['reservation'][] = "css/config.css";
+    $PLUGIN_HOOKS['add_css']['reservation'] = ['css/views.css', 'css/config.css'];
     $PLUGIN_HOOKS['add_javascript']['reservation'] = ['js/tools.js'];
     $PLUGIN_HOOKS['config_page']['reservation'] = 'front/config.form.php';
     $PLUGIN_HOOKS['item_add']['reservation'] = ['Reservation' => 'plugin_item_add_reservation'];
@@ -66,7 +68,7 @@ function plugin_init_reservation()
 /**
  * Get the name and the version of the plugin - Needed
  *
- * @return array
+ * @return array<string, mixed>
  */
 function plugin_version_reservation()
 {
@@ -107,12 +109,5 @@ function plugin_reservation_check_prerequisites()
  */
 function plugin_reservation_check_config($verbose = false)
 {
-    if (true) { // Your configuration check
-        return true;
-    }
-
-    if ($verbose) {
-        echo 'Installed / not configured';
-    }
-    return false;
+    return true;
 }

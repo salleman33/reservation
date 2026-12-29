@@ -78,7 +78,7 @@ Then, in `plugins/reservation`:
 | `composer test-unit` | unit tests of the `tests` folder |
 | `composer test` | `test-lint`, `test-stan` and `test-unit` |
 
-`phpstan-baseline.neon` lists the errors that existed when PHPStan was added: only new errors are reported. After fixing some of them, update it with `../../vendor/bin/phpstan analyze --memory-limit=2G --generate-baseline`.
+PHPStan runs at its strictest level (`max`), without any ignored error. Values read from the database, the session or a form have no known type: convert them with `PluginReservationValue`.
 
 GitHub runs the same checks on each pull request, see `.github/workflows/continuous-integration.yml`.
 

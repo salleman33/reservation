@@ -16,11 +16,15 @@ use ReservationItem;
  */
 abstract class ReservationTestCase extends DbTestCase
 {
+    /** Dates of a test are all relative to its start, so that they don't depend on its duration */
+    private int $now;
+
     public function setUp(): void
     {
         global $DB;
 
         parent::setUp();
+        $this->now = time();
         $this->login();
 
         // do not depend on what the test database contains
@@ -77,7 +81,7 @@ abstract class ReservationTestCase extends DbTestCase
 
     protected function date(string $date): string
     {
-        return date('Y-m-d H:i:s', (int) strtotime($date));
+        return date('Y-m-d H:i:s', (int) strtotime($date, $this->now));
     }
 
     protected function setConfig(string $name, string $value): void

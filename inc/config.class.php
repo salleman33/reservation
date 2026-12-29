@@ -2,34 +2,28 @@
 
 use Glpi\Application\View\TemplateRenderer;
 
-if (!defined('GLPI_ROOT')) {
-    die("Sorry. You can't access directly to this file");
-}
-
 include_once(__DIR__ . '/includes.php');
 
 class PluginReservationConfig extends CommonDBTM
 {
-    public static function getConfigurationValue($name, $defaultValue = 0)
+    /**
+     * @return int|string the saved value, which is always a string, or the default one
+     */
+    public static function getConfigurationValue(string $name, int|string $defaultValue = 0): int|string
     {
         global $DB;
-        $query = "SELECT * FROM glpi_plugin_reservation_configs WHERE `name`='" . $name . "'";
-        $value = $defaultValue;
-        if ($result = $DB->doQuery($query)) {
-            if ($DB->numrows($result) > 0) {
-                while ($row = $DB->fetchAssoc($result)) {
-                    $value = $row['value'];
-                }
-            }
+
+        foreach ($DB->request(['FROM' => 'glpi_plugin_reservation_configs', 'WHERE' => ['name' => $name]]) as $row) {
+            return PluginReservationValue::toString(PluginReservationValue::toArray($row)['value'] ?? '');
         }
-        return $value;
+        return $defaultValue;
     }
 
     /**
      * @param string $name
      * @param mixed $value nothing is saved if it is empty, or is not a single value
      */
-    public function setConfigurationValue($name, $value = '')
+    public function setConfigurationValue($name, $value = ''): void
     {
         global $DB;
 
@@ -44,26 +38,47 @@ class PluginReservationConfig extends CommonDBTM
         }
     }
 
-    public function setMailAutomaticAction($value = 1)
+    /**
+     * Save the way late reservations e-mails are sent, and enable or disable the automatic action accordingly
+     *
+     * @param mixed $value 1 for automatic, 0 for manual, nothing is changed for any other value
+     */
+    public function setMailMode(mixed $value): void
+    {
+        $mode = is_scalar($value) ? (string) $value : '';
+        if (!in_array($mode, ['0', '1'], true)) {
+            return;
+        }
+        $this->setMailAutomaticAction((int) $mode);
+        $this->setConfigurationValue('mode_auto', $mode);
+    }
+
+    /**
+     * @param int $value state of the automatic action which sends the e-mails: 1 to enable it, 0 to disable it
+     */
+    public function setMailAutomaticAction(int $value = 1): void
     {
         global $DB;
 
-        $query = "UPDATE `glpi_crontasks` SET state='" . $value . "' WHERE name = 'sendMailLateReservations'";
-        $DB->doQuery($query) or die($DB->error());
+        $DB->update('glpi_crontasks', ['state' => $value], ['name' => 'sendMailLateReservations']);
     }
 
-    public function showForm($ID, array $option = [])
+    /**
+     * @param int $ID 1 for the main page, 2 for the page of a category
+     * @param array<string, mixed> $options category: name of the category
+     */
+    public function showForm($ID, array $options = [])
     {
         if ($ID === 1) {
             $this->mainConfigView();
         }
         if ($ID === 2) {
-            $this->categoryConfigView($option[0]);
+            $this->categoryConfigView(PluginReservationValue::toString($options['category'] ?? ''));
         }
         return true;
     }
 
-    private function categoryConfigView($category)
+    private function categoryConfigView(string $category): void
     {
         $all_reservation_items = PluginReservationCategory::getReservationItems('', '', false, ["filter_is_active" => false]);
         $available_items = array_filter(
@@ -87,7 +102,7 @@ class PluginReservationConfig extends CommonDBTM
         ]);
     }
 
-    private function mainConfigView()
+    private function mainConfigView(): void
     {
         // default values of the options shown in the form
         $config = [

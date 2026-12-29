@@ -86,4 +86,20 @@ final class CategoryTest extends ReservationTestCase
         $this->assertSame([$item], $this->getCategoryItems('Laptops'));
         $this->hasSessionMessages(ERROR, ['The form has not been received completely, nothing has been saved']);
     }
+
+    public function testDataOfAReservationItem(): void
+    {
+        $item = $this->createReservableComputer('pc');
+        $this->assertNull(PluginReservationCategory_Item::getCategoryId($item));
+
+        $this->setCategories('Laptops');
+        $this->setCategoryItems('Laptops', [$item]);
+        $category = new PluginReservationCategory();
+        $this->assertTrue($category->getFromDBByCrit(['name' => 'Laptops']));
+
+        $this->assertSame($category->getID(), PluginReservationCategory_Item::getCategoryId($item));
+        $this->assertSame([['id' => $item]], PluginReservationCategory_Item::getReservationItemsForCategory('Laptops'));
+        $this->assertSame('Computer', PluginReservationCategory_Item::getItemTypeFromId($item));
+        $this->assertSame('pc', PluginReservationCategory_Item::getItemNameFromId($item));
+    }
 }

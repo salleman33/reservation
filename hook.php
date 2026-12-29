@@ -1,5 +1,10 @@
 <?php
 
+use Glpi\DBAL\QueryFunction;
+use Glpi\DBAL\QuerySubQuery;
+
+use function Safe\json_encode;
+
 /**
  * Install hook
  *
@@ -23,7 +28,7 @@ function plugin_reservation_install()
                 UNIQUE (`name`)
                 ) ENGINE=InnoDB  DEFAULT CHARSET={$default_charset} COLLATE={$default_collation}";
 
-        $DB->doQuery($query, $DB->error());
+        $DB->doQuery($query);
     }
 
     if (!$DB->tableExists("glpi_plugin_reservation_categories_items")) {
@@ -37,7 +42,7 @@ function plugin_reservation_install()
                   KEY `categories_id` (`categories_id`)
                 ) ENGINE=InnoDB  DEFAULT CHARSET={$default_charset} COLLATE={$default_collation}";
 
-        $DB->doQuery($query, $DB->error());
+        $DB->doQuery($query);
     }
 
     if (!isIndex('glpi_plugin_reservation_categories_items', 'unicity')) { // UPDATE > 3.2.0
@@ -76,7 +81,7 @@ function plugin_reservation_install()
                 KEY `reservations_id` (`reservations_id`)
                 ) ENGINE=InnoDB  DEFAULT CHARSET={$default_charset} COLLATE={$default_collation}";
 
-        $DB->doQuery($query, $DB->error());
+        $DB->doQuery($query);
     }
 
     // 2.2.0
@@ -90,18 +95,23 @@ function plugin_reservation_install()
     // $DB->query($query, $DB->error());
 
     // add existing reservations if necessary
-    $query = "SELECT *
-            FROM glpi_reservations
-            WHERE `end` >= NOW()
-            AND glpi_reservations.id NOT IN
-               (
-                  SELECT reservations_id
-                  FROM glpi_plugin_reservation_reservations
-               )";
-    $reservation = new Reservation();
-    foreach ($DB->doQuery($query) as $data) {
-        $reservation->getFromDb($data['id']);
-        plugin_item_add_reservation($reservation);
+    $known_reservations = new QuerySubQuery([
+        'SELECT' => 'reservations_id',
+        'FROM' => 'glpi_plugin_reservation_reservations',
+    ]);
+    $iterator = $DB->request([
+        'SELECT' => 'id',
+        'FROM' => 'glpi_reservations',
+        'WHERE' => [
+            'end' => ['>=', QueryFunction::now()],
+            'id' => ['NOT IN', $known_reservations],
+        ],
+    ]);
+    foreach ($iterator as $data) {
+        $reservation = new Reservation();
+        if ($reservation->getFromDB(PluginReservationValue::toInt(PluginReservationValue::toArray($data)['id'] ?? 0))) {
+            plugin_item_add_reservation($reservation);
+        }
     }
 
     if (!$DB->tableExists("glpi_plugin_reservation_configs")) { //INSTALL >= 2.0.0
@@ -112,13 +122,13 @@ function plugin_reservation_install()
                PRIMARY KEY (`id`),
                UNIQUE (`name`)
                ) ENGINE=InnoDB  DEFAULT CHARSET={$default_charset} COLLATE={$default_collation}";
-        $DB->doQuery($query, $DB->error());
+        $DB->doQuery($query);
 
         $query = "INSERT INTO `glpi_plugin_reservation_configs` (`name` , `value`)
                VALUES  (\"mode_auto\",0),
                         (\"conflict_action\",\"delete\")";
 
-        $DB->doQuery($query, $DB->error());
+        $DB->doQuery($query);
     }
 
     if (!$DB->tableExists('glpi_plugin_reservation_filterdefaults')) {
@@ -129,7 +139,7 @@ function plugin_reservation_install()
                 PRIMARY KEY (`id`),
                 UNIQUE KEY `filter_value` (`filter_name`, `items_id`)
                 ) ENGINE=InnoDB DEFAULT CHARSET={$default_charset} COLLATE={$default_collation}";
-        $DB->doQuery($query, $DB->error());
+        $DB->doQuery($query);
     }
 
     $cron = new CronTask();
@@ -142,7 +152,7 @@ function plugin_reservation_install()
         CronTask::Register(
             'PluginReservationTask',
             'checkReservations',
-            $CFG_GLPI['time_step'] * MINUTE_TIMESTAMP,
+            PluginReservationValue::toInt($CFG_GLPI['time_step']) * MINUTE_TIMESTAMP,
             ['param' => 24, 'mode' => 2, 'logs_lifetime' => 10],
         );
     }
@@ -164,7 +174,7 @@ function plugin_reservation_install()
       `event` = \"plugin_reservation_conflit\"
    OR
       `event` = \"plugin_reservation_conflict\"";
-    $DB->doQuery($query, $DB->error());
+    $DB->doQuery($query);
 
     //execute the whole migration
     $migration->executeMigration();
@@ -193,7 +203,7 @@ function plugin_reservation_uninstall()
  *
  * @return void
  */
-function plugin_item_add_reservation($reservation)
+function plugin_item_add_reservation(Reservation $reservation)
 {
     global $DB;
 
@@ -201,16 +211,16 @@ function plugin_item_add_reservation($reservation)
         'reservations_id' => $reservation->fields['id'],
         'baselinedate' => $reservation->fields['end'],
     ]);
-    Toolbox::logInFile('reservations_plugin', "plugin_item_add_reservation : " . json_encode($reservation) . "\n", $force = false);
+    Toolbox::logInFile('reservations_plugin', "plugin_item_add_reservation : " . json_encode($reservation) . "\n");
 
     $config = new PluginReservationConfig();
     if ($config->getConfigurationValue("checkin", 0) == 1 && $config->getConfigurationValue("auto_checkin", 0) == 1) {
         $time = time();
-        $until_auto_checkin = $config->getConfigurationValue("auto_checkin_time", 1) * MINUTE_TIMESTAMP;
+        $until_auto_checkin = (int) $config->getConfigurationValue("auto_checkin_time", 1) * MINUTE_TIMESTAMP;
         $until = date("Y-m-d H:i:s", $time + $until_auto_checkin);
         if ($reservation->fields['begin'] <= $until) {
-            Toolbox::logInFile('reservations_plugin', "auto-checkin enable : reservation " . json_encode($reservation->fields['id']) . " is checkin automatically\n", $force = false);
-            PluginReservationReservation::checkinReservation($reservation->fields['id']);
+            Toolbox::logInFile('reservations_plugin', "auto-checkin enable : reservation " . json_encode($reservation->fields['id']) . " is checkin automatically\n");
+            PluginReservationReservation::checkinReservation($reservation->getID());
         }
     }
 }
@@ -220,19 +230,21 @@ function plugin_item_add_reservation($reservation)
  *
  * @return void
  */
-function plugin_item_update_reservation($reservation)
+function plugin_item_update_reservation(Reservation $reservation)
 {
     global $DB;
 
-    $end = $reservation->fields['end'];
+    $end = PluginReservationValue::toString($reservation->fields['end']);
 
-    $query = 'SELECT `effectivedate`
-            FROM glpi_plugin_reservation_reservations
-            WHERE `reservations_id` = ' . $reservation->fields['id'];
+    $iterator = $DB->request([
+        'SELECT' => 'effectivedate',
+        'FROM' => 'glpi_plugin_reservation_reservations',
+        'WHERE' => ['reservations_id' => $reservation->getID()],
+    ]);
     // maybe the reservation is over
     $resume = false;
-    foreach ($DB->doQuery($query) as $data) {
-        if ($end >= $data['effectivedate']) {
+    foreach ($iterator as $data) {
+        if ($end >= PluginReservationValue::toString(PluginReservationValue::toArray($data)['effectivedate'] ?? '')) {
             $resume = true;
         }
     }
@@ -245,7 +257,7 @@ function plugin_item_update_reservation($reservation)
                 'effectivedate' => 'NULL',
             ],
             [
-                'reservations_id' => $reservation->fields["id"],
+                'reservations_id' => $reservation->getID(),
             ],
         );
     } else {
@@ -255,11 +267,11 @@ function plugin_item_update_reservation($reservation)
                 'baselinedate' => $end,
             ],
             [
-                'reservations_id' => $reservation->fields["id"],
+                'reservations_id' => $reservation->getID(),
             ],
         );
     }
-    Toolbox::logInFile('reservations_plugin', "plugin_item_update_reservation : " . json_encode($reservation) . "\n", $force = false);
+    Toolbox::logInFile('reservations_plugin', "plugin_item_update_reservation : " . json_encode($reservation) . "\n");
 }
 
 /**
@@ -267,14 +279,14 @@ function plugin_item_update_reservation($reservation)
  *
  * @return void
  */
-function plugin_item_purge_reservation($reservation)
+function plugin_item_purge_reservation(Reservation $reservation)
 {
     global $DB;
-    Toolbox::logInFile('reservations_plugin', "plugin_item_purge_reservation : " . json_encode($reservation) . "\n", $force = false);
+    Toolbox::logInFile('reservations_plugin', "plugin_item_purge_reservation : " . json_encode($reservation) . "\n");
     $DB->delete(
         'glpi_plugin_reservation_reservations',
         [
-            'reservations_id' => $reservation->fields["id"],
+            'reservations_id' => $reservation->getID(),
         ],
     );
 }

@@ -4,6 +4,8 @@ namespace GlpiPlugin\Reservation\Tests;
 
 use PluginReservationReservation;
 use Reservation;
+use ReservationItem;
+use Session;
 
 final class ReservationTest extends ReservationTestCase
 {
@@ -67,7 +69,7 @@ final class ReservationTest extends ReservationTestCase
 
         $this->assertNotNull($this->getPluginData($reservation)['checkindate'] ?? null);
         $this->assertTrue($reservation->getFromDB($reservation->getID()));
-        $this->assertLessThanOrEqual($this->date('now'), $reservation->fields['begin']);
+        $this->assertLessThanOrEqual(date('Y-m-d H:i:s'), $reservation->fields['begin']);
     }
 
     public function testAutomaticCheckin(): void
@@ -108,5 +110,43 @@ final class ReservationTest extends ReservationTestCase
         $this->assertTrue($reservation->getFromDB($reservation->getID()));
         $this->assertSame($other_item, $reservation->fields['reservationitems_id']);
         $this->assertContains($item, $this->getAvailableIds('+1 day', '+2 days'));
+    }
+
+    /**
+     * The installation registers the reservations made before the plugin
+     */
+    public function testInstallAddsTheMissingReservations(): void
+    {
+        global $DB;
+
+        $reservation = $this->createReservation($this->createReservableComputer('a'), '+1 day', '+2 days');
+        $other = $this->createReservation($this->createReservableComputer('b'), '+1 day', '+2 days');
+        $DB->delete('glpi_plugin_reservation_reservations', ['reservations_id' => $reservation->getID()]);
+
+        $this->assertTrue(plugin_reservation_install());
+
+        $this->assertSame($reservation->fields['end'], $this->getPluginData($reservation)['baselinedate'] ?? null);
+        $this->assertNotNull($this->getPluginData($other));
+    }
+
+    public function testOnlyTheOwnerAndAdministratorsManageAReservation(): void
+    {
+        $user = getItemByTypeName('User', 'normal', true);
+        $own = $this->createReservation($this->createReservableComputer('a'), '+1 day', '+2 days', $user)->getID();
+        $other = $this->createReservation($this->createReservableComputer('b'), '+1 day', '+2 days')->getID();
+
+        // administrator
+        $this->assertTrue(PluginReservationReservation::canManage($own));
+        $this->assertTrue(PluginReservationReservation::canManage($other));
+        $this->assertFalse(PluginReservationReservation::canManage(0));
+
+        $this->login('normal');
+        Session::changeActiveEntities('all');
+        $_SESSION['glpiactiveprofile'][Reservation::$rightname] = READ | ReservationItem::RESERVEANITEM;
+        $this->assertTrue(PluginReservationReservation::canManage($own));
+        $this->assertFalse(PluginReservationReservation::canManage($other));
+
+        $this->setConfig('only_ckeckin_own', '0');
+        $this->assertTrue(PluginReservationReservation::canManage($other));
     }
 }

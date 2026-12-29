@@ -1,10 +1,10 @@
 <?php
 
-if (!defined('GLPI_ROOT')) {
-    die("Sorry. You can't access directly to this file");
-}
+use function Safe\json_encode;
 
-function logIfDebug($message = '', $data = '')
+function logIfDebug(string $message = '', mixed $data = ''): void
 {
-    $_SESSION['glpi_use_mode'] && Toolbox::logInFile('reservations_plugin', $message . " : " . json_encode($data) . "\n", $force = false);
+    if (!empty($_SESSION['glpi_use_mode'])) {
+        Toolbox::logInFile('reservations_plugin', $message . " : " . json_encode($data) . "\n");
+    }
 }

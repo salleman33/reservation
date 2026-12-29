@@ -1,0 +1,130 @@
+<?php
+
+namespace GlpiPlugin\Reservation\Tests;
+
+use Computer;
+use PluginReservationMenu;
+use PluginReservationReservation;
+use ReservationItem;
+
+final class MenuTest extends ReservationTestCase
+{
+    private function selectPeriod(string $begin, string $end): void
+    {
+        $_SESSION['glpi_plugin_reservation_form_dates'] = ['begin' => $this->date($begin), 'end' => $this->date($end)];
+    }
+
+    /**
+     * @param int $number position of the tab, from 1
+     */
+    private function getTab(int $number): string
+    {
+        ob_start();
+        PluginReservationMenu::displayTabContentForItem(new PluginReservationMenu(), $number);
+        return (string) ob_get_clean();
+    }
+
+    public function testTabsShowTheReservationsOfThePeriod(): void
+    {
+        $this->setConfig('tabmine', '1');
+        $this->setConfig('tabcoming', '1');
+        $this->selectPeriod('now', '+1 day');
+        $tech = getItemByTypeName('User', 'tech', true);
+        $this->createReservation($this->createReservableComputer('mine now'), '-1 hour', '+2 hours');
+        $this->createReservation($this->createReservableComputer('tech now'), '-1 hour', '+2 hours', $tech);
+        $this->createReservation($this->createReservableComputer('tech later'), '+3 days', '+4 days', $tech);
+
+        // the items which are not reserved are also listed, to replace the reserved one
+        $is_reserved = fn(string $tab, string $name): bool => str_contains($tab, '">' . $name . '</a>');
+
+        $this->assertSame([true, false, false], array_map(fn($name) => $is_reserved($this->getTab(1), $name), ['mine now', 'tech now', 'tech later']));
+        $this->assertSame([true, true, false], array_map(fn($name) => $is_reserved($this->getTab(2), $name), ['mine now', 'tech now', 'tech later']));
+        $this->assertSame([true, true, true], array_map(fn($name) => $is_reserved($this->getTab(3), $name), ['mine now', 'tech now', 'tech later']));
+    }
+
+    public function testReservationsOnTheSamePeriodAreGrouped(): void
+    {
+        $this->selectPeriod('now', '+1 day');
+        foreach (['a', 'b', 'c'] as $name) {
+            $this->createReservation($this->createReservableComputer($name), '+1 hour', '+2 hours');
+        }
+        $this->createReservation($this->createReservableComputer('d'), '+1 hour', '+3 hours');
+
+        $tab = $this->getTab(1);
+        $this->assertSame(1, substr_count($tab, 'multiedit.form.php'));
+        $this->assertStringContainsString('<td class="showIfMultiEditEnabled" rowspan="3">', $tab);
+    }
+
+    public function testReservationOfADeletedItemIsNotShown(): void
+    {
+        global $DB;
+
+        $this->selectPeriod('now', '+1 day');
+        $deleted = $this->createReservableComputer('deleted');
+        $this->createReservation($deleted, '-1 hour', '+2 hours');
+        $this->createReservation($this->createReservableComputer('kept'), '-1 hour', '+2 hours');
+
+        // the hardware has been removed without its reservations
+        $item = new ReservationItem();
+        $this->assertTrue($item->getFromDB($deleted));
+        $DB->delete(Computer::getTable(), ['id' => $item->fields['items_id']]);
+
+        $tab = $this->getTab(1);
+        $this->assertStringContainsString('kept', $tab);
+        $this->assertStringNotContainsString('deleted', $tab);
+    }
+
+    public function testAvailableHardwareIsSortedInCategories(): void
+    {
+        $this->setConfig('custom_categories', '1');
+        $this->selectPeriod('+1 hour', '+2 hours');
+        $first = $this->createReservableComputer('zz first');
+        $second = $this->createReservableComputer('aa second');
+        $this->createReservableComputer('uncategorized');
+        $reserved = $this->createReservableComputer('reserved');
+        $this->createReservation($reserved, '+1 hour', '+2 hours');
+        $this->setCategories('Laptops');
+        $this->setCategoryItems('Laptops', [$first, $second, $reserved]);
+
+        $tab = $this->getTab(2);
+        $this->assertMatchesRegularExpression('/Laptops.*zz first.*aa second.*uncategorized/s', $tab);
+        $this->assertStringNotContainsString('reserved<', $tab);
+    }
+
+    public function testTooltipShowsTheChosenFields(): void
+    {
+        foreach (['tooltip', 'comment', 'location', 'serial', 'inventory', 'group', 'man_model', 'status'] as $option) {
+            $this->setConfig($option, '1');
+        }
+        $id = $this->createReservableComputer('pc', [
+            'serial' => 'SERIAL1',
+            'otherserial' => 'INVENTORY1',
+            'comment' => 'some comment',
+            'computermodels_id' => $this->createItem('ComputerModel', ['name' => 'Model 1'])->getID(),
+            'manufacturers_id' => $this->createItem('Manufacturer', ['name' => 'Maker 1'])->getID(),
+            'locations_id' => $this->createItem('Location', ['name' => 'Room 1', 'entities_id' => 0, 'is_recursive' => 1])->getID(),
+            'states_id' => $this->createItem('State', ['name' => 'State 1', 'entities_id' => 0, 'is_recursive' => 1])->getID(),
+        ]);
+        $reservation = $this->createReservation($id, '+1 hour', '+2 hours');
+
+        $tooltip = getToolTipforItem(PluginReservationReservation::getReservedItem($reservation));
+        $this->assertNotNull($tooltip);
+        $this->assertSame('some comment', $tooltip['comment']);
+        $this->assertSame(
+            ['Room 1', 'INVENTORY1', 'SERIAL1', 'Maker 1 | Model 1', 'State 1'],
+            array_column($tooltip['fields'], 'value'),
+        );
+    }
+
+    public function testDayPeriodFollowsThePlanning(): void
+    {
+        global $CFG_GLPI;
+
+        $CFG_GLPI['planning_begin'] = '08:30:00';
+        $CFG_GLPI['planning_end'] = '18:00:00';
+        $this->assertSame(
+            ['begin' => '2026-02-28 08:30:00', 'end' => '2026-02-28 18:00:00'],
+            PluginReservationMenu::getDayPeriod((int) strtotime('2026-02-28 23:15:00')),
+        );
+    }
+}
