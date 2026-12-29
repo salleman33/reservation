@@ -14,7 +14,7 @@ final class ReservationTest extends ReservationTestCase
     {
         return array_column(
             PluginReservationReservation::getAvailablesItems($this->date($begin), $this->date($end)),
-            'id'
+            'id',
         );
     }
 
@@ -39,12 +39,12 @@ final class ReservationTest extends ReservationTestCase
     public function testReservedItemIsNotAvailable(): void
     {
         $item = $this->createReservableComputer('pc');
-        $this->createReservation($item, '+1 day', '+2 days');
+        $reservation = $this->createReservation($item, '+1 day', '+2 days');
 
         $this->assertNotContains($item, $this->getAvailableIds('+30 hours', '+3 days'));
         $this->assertContains($item, $this->getAvailableIds('+3 days', '+4 days'));
         // back to back reservations are allowed
-        $this->assertContains($item, $this->getAvailableIds('+2 days', '+3 days'));
+        $this->assertContains($item, $this->getAvailableIds($reservation->fields['end'], '+3 days'));
     }
 
     public function testCheckoutMakesTheItemAvailable(): void

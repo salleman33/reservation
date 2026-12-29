@@ -19,7 +19,7 @@ final class ContentSecurityPolicyTest extends ReservationTestCase
         $files = array_merge(
             (array) glob($root . '/templates/*.twig'),
             (array) glob($root . '/front/*.php'),
-            (array) glob($root . '/inc/*.php')
+            (array) glob($root . '/inc/*.php'),
         );
         $this->assertNotEmpty($files);
 
@@ -27,7 +27,7 @@ final class ContentSecurityPolicyTest extends ReservationTestCase
             $this->assertDoesNotMatchRegularExpression(
                 '/<script\b|javascript:|\son[a-z]+\s*=\s*["\']|\bon(click|change|submit)\b/i',
                 (string) file_get_contents((string) $file),
-                basename((string) $file) . ' contains JavaScript: move it to public/js/tools.js'
+                basename((string) $file) . ' contains JavaScript: move it to public/js/tools.js',
             );
         }
     }
@@ -41,7 +41,7 @@ final class ContentSecurityPolicyTest extends ReservationTestCase
         $script = (string) file_get_contents($root . '/public/js/tools.js');
         $templates = implode('', array_map(
             static fn($file) => (string) file_get_contents((string) $file),
-            (array) glob($root . '/templates/*.twig')
+            (array) glob($root . '/templates/*.twig'),
         ));
 
         preg_match_all('/data-reservation-action="(\w+)"|_self\.(?:move|image)_button\(\'(\w+)\'/', $templates, $matches);

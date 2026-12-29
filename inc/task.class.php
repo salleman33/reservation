@@ -102,8 +102,8 @@ class PluginReservationTask extends CommonDBTM
                     sprintf(
                         __('Deleting reservation (check in) : %1$s on item %2$s', 'reservation'),
                         $reservation->fields['id'],
-                        $item->fields['name']
-                    )
+                        $item->fields['name'],
+                    ),
                 );
                 $reservation->delete(['id' => $reservation->fields['id']]);
             }
@@ -206,8 +206,8 @@ class PluginReservationTask extends CommonDBTM
                             $item->fields['name'],
                             $formatName,
                             date("d-m-Y \à H:i:s", strtotime($conflict['begin'])),
-                            date("d-m-Y \à H:i:s", strtotime($conflict['end']))
-                        )
+                            date("d-m-Y \à H:i:s", strtotime($conflict['end'])),
+                        ),
                     );
                 }
                 $PluginReservationConfig = new PluginReservationConfig();

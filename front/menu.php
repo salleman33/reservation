@@ -133,7 +133,7 @@ if (isset($_POST['reservation_filter_form'])) {
 }
 $filter_defaults = $submitted_filters === null ? PluginReservationFilter::getDefaults($enabled_filters) : [];
 $filter_selections = PluginReservationFilter::visibleSelections(
-    PluginReservationFilter::resolveSelections($enabled_filters, $submitted_filters, $filter_defaults)
+    PluginReservationFilter::resolveSelections($enabled_filters, $submitted_filters, $filter_defaults),
 );
 $_SESSION['glpi_plugin_reservation_filters'] = $filter_selections;
 

@@ -40,11 +40,11 @@ final class CategoryTest extends ReservationTestCase
 
         $items = array_filter(
             PluginReservationCategory::getReservationItems(),
-            fn($item) => $item['category_name'] === 'Laptops'
+            fn($item) => $item['category_name'] === 'Laptops',
         );
         $this->assertSame(
             [$first, $second],
-            array_column(PluginReservationCategory::sortItemsByPriority(array_reverse($items)), 'id')
+            array_column(PluginReservationCategory::sortItemsByPriority(array_reverse($items)), 'id'),
         );
     }
 

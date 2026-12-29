@@ -64,7 +64,7 @@ class PluginReservationCategory extends CommonDBTM
             $categories_table,
             [
                 'name' => $name,
-            ]
+            ],
         );
     }
 
@@ -84,14 +84,14 @@ class PluginReservationCategory extends CommonDBTM
             $items_table,
             [
                 'categories_id' => $this->getId(),
-            ]
+            ],
         );
 
         $DB->delete(
             $categories_table,
             [
                 'name' => $name,
-            ]
+            ],
         );
     }
 
@@ -296,7 +296,7 @@ class PluginReservationCategory extends CommonDBTM
             Session::addMessageAfterRedirect(
                 __s('The form has not been received completely, nothing has been saved', 'reservation'),
                 false,
-                ERROR
+                ERROR,
             );
             return;
         }
@@ -305,7 +305,7 @@ class PluginReservationCategory extends CommonDBTM
             Session::addMessageAfterRedirect(
                 __s('This category does not exist anymore, nothing has been saved', 'reservation'),
                 false,
-                ERROR
+                ERROR,
             );
             return;
         }
@@ -317,7 +317,7 @@ class PluginReservationCategory extends CommonDBTM
                 [
                     'categories_id' => $this->getID(),
                     'reservationitems_id' => $removed_items,
-                ]
+                ],
             );
         }
 
@@ -332,7 +332,7 @@ class PluginReservationCategory extends CommonDBTM
             Session::addMessageAfterRedirect(
                 __s('Some items have been assigned to another category in the meantime, they have not been moved', 'reservation'),
                 false,
-                WARNING
+                WARNING,
             );
         }
     }
@@ -374,7 +374,7 @@ class PluginReservationCategory extends CommonDBTM
         $DB->update(
             $table,
             ['categories_id' => $this->getID(), 'priority' => $priority],
-            ['id' => $item->getID(), 'categories_id' => $categories_id]
+            ['id' => $item->getID(), 'categories_id' => $categories_id],
         );
 
         // false if another user took the item just before the update

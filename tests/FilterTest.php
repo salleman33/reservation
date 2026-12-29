@@ -36,12 +36,12 @@ final class FilterTest extends ReservationTestCase
 
         $this->assertSame(
             ['locations_id' => [1], 'groups_id' => [2], 'states_id' => []],
-            PluginReservationFilter::resolveSelections($enabled, null, $defaults)
+            PluginReservationFilter::resolveSelections($enabled, null, $defaults),
         );
         // the user has emptied the groups
         $this->assertSame(
             ['locations_id' => [4], 'groups_id' => [], 'states_id' => []],
-            PluginReservationFilter::resolveSelections($enabled, ['locations_id' => ['4'], 'states_id' => ['5']], $defaults)
+            PluginReservationFilter::resolveSelections($enabled, ['locations_id' => ['4'], 'states_id' => ['5']], $defaults),
         );
     }
 
@@ -72,7 +72,7 @@ final class FilterTest extends ReservationTestCase
         $filters = ['locations_id' => [$building->getID()]];
         $get_ids = fn() => array_column(
             PluginReservationReservation::getAvailablesItems($this->date('+1 day'), $this->date('+2 days'), $filters),
-            'id'
+            'id',
         );
 
         $this->assertContains($in_room, $get_ids());

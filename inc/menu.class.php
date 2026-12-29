@@ -374,7 +374,7 @@ class PluginReservationMenu extends CommonGLPI
                     array_slice($reservations_user_list, $index, $period_size),
                     $can_edit,
                     $begin,
-                    $end
+                    $end,
                 );
             }
 
@@ -562,8 +562,8 @@ class PluginReservationMenu extends CommonGLPI
             PluginReservationFilter::resolveSelections(
                 PluginReservationFilter::getEnabled(),
                 $_SESSION['glpi_plugin_reservation_filters'] ?? [],
-                []
-            )
+                [],
+            ),
         );
 
         if ($custom_categories) {
@@ -600,7 +600,7 @@ class PluginReservationMenu extends CommonGLPI
                     $available_reservationsitem,
                     function ($element) use ($category_name) {
                         return ($element['category_name'] == $category_name);
-                    }
+                    },
                 );
                 if ($category_items !== []) {
                     $categories[] = self::getCategory($category_name, PluginReservationCategory::sortItemsByPriority($category_items));
@@ -613,7 +613,7 @@ class PluginReservationMenu extends CommonGLPI
             $available_reservationsitem,
             function ($element) {
                 return $element['category_name'] == 'zzpluginnotcategorized' || is_null($element['category_name']);
-            }
+            },
         );
 
         if ($use_items_types) {
@@ -638,7 +638,7 @@ class PluginReservationMenu extends CommonGLPI
                 $available_reservationsitem,
                 function ($element) use ($itemtype) {
                     return ($element['itemtype'] == $itemtype);
-                }
+                },
             );
             if ($type_items !== []) {
                 $categories[] = self::getCategory(getItemForItemtype($itemtype)->getTypeName(), $type_items);

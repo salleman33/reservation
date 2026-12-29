@@ -30,8 +30,7 @@ class PluginReservationConfig extends CommonDBTM
         global $DB;
 
         if ($value != '') {
-            $query = "INSERT INTO glpi_plugin_reservation_configs (name,value) VALUES('" . $name . "','" . $value . "') ON DUPLICATE KEY UPDATE value=Values(value)";
-            $DB->doQuery($query) or die($DB->error());
+            $DB->updateOrInsert('glpi_plugin_reservation_configs', ['value' => $value], ['name' => $name]);
         }
     }
 
@@ -61,13 +60,13 @@ class PluginReservationConfig extends CommonDBTM
             $all_reservation_items,
             function ($element) {
                 return ($element['category_name'] === 'zzpluginnotcategorized' || is_null($element['category_name']));
-            }
+            },
         );
         $selected_items = array_filter(
             $all_reservation_items,
             function ($element) use ($category) {
                 return ($element['category_name'] === $category);
-            }
+            },
         );
 
         TemplateRenderer::getInstance()->display('@reservation/config_category.html.twig', [

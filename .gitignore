@@ -8,4 +8,4 @@ reservation.tar
 reservation.zip
 locales/*.po~
 .phpunit.cache/
-.php-cs-fixer.cache
+/var/

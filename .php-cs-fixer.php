@@ -2,7 +2,7 @@
 
 /**
  * -------------------------------------------------------------------------
- * {NAME} plugin for GLPI
+ * Reservation plugin for GLPI
  * -------------------------------------------------------------------------
  *
  * MIT License
@@ -25,9 +25,9 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
  * -------------------------------------------------------------------------
- * @copyright Copyright (C) {YEAR} by the {NAME} plugin team.
+ * @copyright Copyright (C) 2026 by the Reservation plugin team.
  * @license   MIT https://opensource.org/licenses/mit-license.php
- * @link      https://github.com/pluginsGLPI/{LNAME}
+ * @link      https://github.com/salleman33/reservation
  * -------------------------------------------------------------------------
  */
 

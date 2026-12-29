@@ -64,7 +64,7 @@ class PluginReservationMultiEdit extends CommonDBTM
                     'begin'     => $inputForUpdate["begin"],
                     'end'       => $inputForUpdate["end"],
                     'comment'   => $inputForUpdate["comment"],
-                ]
+                ],
             );
         }
 
@@ -75,7 +75,7 @@ class PluginReservationMultiEdit extends CommonDBTM
                     "reservation",
                     4,
                     "inventory",
-                    sprintf(__('%1$s updated the reservation %2$s with new dates', 'reservation'), $_SESSION["glpiname"], $resa_id)
+                    sprintf(__('%1$s updated the reservation %2$s with new dates', 'reservation'), $_SESSION["glpiname"], $resa_id),
                 );
                 Toolbox::logInFile('reservations_plugin', "multiedit_update : " . $resa_id . "\n", $force = false);
             }
@@ -129,7 +129,7 @@ class PluginReservationMultiEdit extends CommonDBTM
                     "reservation",
                     4,
                     "inventory",
-                    sprintf(__('%1$s purges the reservation for item %2$s', 'reservation'), $_SESSION["glpiname"], $resa_id)
+                    sprintf(__('%1$s purges the reservation for item %2$s', 'reservation'), $_SESSION["glpiname"], $resa_id),
                 );
             }
 
