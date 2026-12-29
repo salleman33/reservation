@@ -55,6 +55,16 @@ final class MenuTest extends ReservationTestCase
         $this->assertStringContainsString('<td class="showIfMultiEditEnabled" rowspan="3">', $tab);
     }
 
+    public function testGroupIsNotSplitByAnotherReservation(): void
+    {
+        $this->selectPeriod('now', '+1 day');
+        $this->createReservation($this->createReservableComputer('a'), '+1 hour', '+2 hours');
+        $this->createReservation($this->createReservableComputer('b'), '+1 hour', '+3 hours');
+        $this->createReservation($this->createReservableComputer('c'), '+1 hour', '+2 hours');
+
+        $this->assertStringContainsString('<td class="showIfMultiEditEnabled" rowspan="2">', $this->getTab(1));
+    }
+
     public function testStateAndActionsOfTheReservations(): void
     {
         $this->setConfig('checkin', '1');

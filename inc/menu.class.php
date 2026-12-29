@@ -420,7 +420,8 @@ class PluginReservationMenu extends CommonGLPI
         $users = [];
         foreach (self::filterEntitiesItems($listResaByUser) as $reservation_user => $reservations_user_list) {
             usort($reservations_user_list, function ($a, $b) {
-                return strnatcmp($a['begin'], $b['begin']);
+                // the reservations of a group have the same period: they must follow each other
+                return [$a['begin'], $a['end']] <=> [$b['begin'], $b['end']];
             });
             $can_edit = PluginReservationReservation::canManageReservationsOf($reservation_user);
 
