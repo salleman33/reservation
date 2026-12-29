@@ -1,5 +1,7 @@
 # Reservation
 
+[![Continuous integration](https://github.com/salleman33/reservation/actions/workflows/continuous-integration.yml/badge.svg)](https://github.com/salleman33/reservation/actions/workflows/continuous-integration.yml)
+
 This plugin offers a different management of the material reservations :
 
 - acknowledgment of items returns
