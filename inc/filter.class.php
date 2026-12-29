@@ -3,12 +3,11 @@
 use Glpi\DBAL\QuerySubQuery;
 use Glpi\Features\AssignableItemInterface;
 
-if (!defined('GLPI_ROOT')) {
-    die("Sorry. You can't access directly to this file");
-}
-
 class PluginReservationFilter
 {
+    /**
+     * @return array<string, bool> state of the filter of each field
+     */
     public static function getEnabled(): array
     {
         return [
@@ -18,6 +17,11 @@ class PluginReservationFilter
         ];
     }
 
+    /**
+     * @param array<string, bool> $enabled
+     *
+     * @return array<string, list<int>> ids selected in each field until the user submits the form
+     */
     public static function getDefaults(array $enabled): array
     {
         $defaults = ['locations_id' => [], 'groups_id' => [], 'states_id' => []];
@@ -26,8 +30,10 @@ class PluginReservationFilter
             if ($mode === 'fixed') {
                 $defaults['locations_id'] = self::getDefaultIds('locations_id');
             } elseif ($mode === 'user_location') {
-                $user = User::getById(Session::getLoginUserID());
-                $defaults['locations_id'] = self::normalizeIds([$user->fields['locations_id'] ?? 0]);
+                $user = new User();
+                if ($user->getFromDB((int) Session::getLoginUserID())) {
+                    $defaults['locations_id'] = self::normalizeIds([$user->fields['locations_id']]);
+                }
             }
         }
         if (!empty($enabled['groups_id'])) {
@@ -36,7 +42,7 @@ class PluginReservationFilter
                 $defaults['groups_id'] = self::getDefaultIds('groups_id');
             } elseif ($mode === 'user_groups') {
                 Session::loadGroups();
-                $defaults['groups_id'] = $_SESSION['glpigroups'] ?? [];
+                $defaults['groups_id'] = self::normalizeIds($_SESSION['glpigroups'] ?? []);
             }
         }
         if (!empty($enabled['states_id'])) {
@@ -45,24 +51,32 @@ class PluginReservationFilter
         return $defaults;
     }
 
+    /**
+     * Remove the ids that the user can't see
+     *
+     * @param array<string, list<int>> $selections
+     *
+     * @return array<string, list<int>>
+     */
     public static function visibleSelections(array $selections): array
     {
         global $DB;
 
         foreach (['locations_id' => 'glpi_locations', 'groups_id' => 'glpi_groups', 'states_id' => 'glpi_states'] as $field => $table) {
             $ids = self::normalizeIds($selections[$field] ?? []);
-            $selections[$field] = [];
             if ($ids === []) {
+                $selections[$field] = [];
                 continue;
             }
-            $where = ['id' => $ids] + getEntitiesRestrictCriteria($table, '', $_SESSION['glpiactiveentities'], true);
-            foreach ($DB->request(['SELECT' => 'id', 'FROM' => $table, 'WHERE' => $where]) as $row) {
-                $selections[$field][] = (int) $row['id'];
-            }
+            $where = ['id' => $ids] + getEntitiesRestrictCriteria($table, '', Session::getActiveEntities(), true);
+            $selections[$field] = self::getColumn($DB->request(['SELECT' => 'id', 'FROM' => $table, 'WHERE' => $where]), 'id');
         }
         return $selections;
     }
 
+    /**
+     * @return list<int>
+     */
     public static function getDefaultIds(string $field): array
     {
         global $DB;
@@ -71,21 +85,29 @@ class PluginReservationFilter
             return [];
         }
 
+        return self::getColumn($DB->request([
+            'SELECT' => 'items_id',
+            'FROM' => 'glpi_plugin_reservation_filterdefaults',
+            'WHERE' => ['filter_name' => $field],
+            'ORDERBY' => 'items_id',
+        ]), 'items_id');
+    }
+
+    /**
+     * Get the ids found in a column of a query
+     *
+     * @return list<int>
+     */
+    private static function getColumn(DBmysqlIterator $rows, string $column): array
+    {
         $ids = [];
-        foreach (
-            $DB->request([
-                'SELECT' => 'items_id',
-                'FROM' => 'glpi_plugin_reservation_filterdefaults',
-                'WHERE' => ['filter_name' => $field],
-                'ORDERBY' => 'items_id',
-            ]) as $row
-        ) {
-            $ids[] = (int) $row['items_id'];
+        foreach ($rows as $row) {
+            $ids[] = PluginReservationValue::toInt(PluginReservationValue::toArray($row)[$column] ?? 0);
         }
         return $ids;
     }
 
-    public static function saveDefaultIds(string $field, $values): void
+    public static function saveDefaultIds(string $field, mixed $values): void
     {
         global $DB;
 
@@ -100,15 +122,23 @@ class PluginReservationFilter
             return;
         }
 
-        $where = ['id' => $ids] + getEntitiesRestrictCriteria($tables[$field], '', $_SESSION['glpiactiveentities'], true);
-        foreach ($DB->request(['SELECT' => 'id', 'FROM' => $tables[$field], 'WHERE' => $where]) as $row) {
+        $where = ['id' => $ids] + getEntitiesRestrictCriteria($tables[$field], '', Session::getActiveEntities(), true);
+        $visible_ids = self::getColumn($DB->request(['SELECT' => 'id', 'FROM' => $tables[$field], 'WHERE' => $where]), 'id');
+        foreach ($visible_ids as $id) {
             $DB->insert('glpi_plugin_reservation_filterdefaults', [
                 'filter_name' => $field,
-                'items_id' => (int) $row['id'],
+                'items_id' => $id,
             ]);
         }
     }
 
+    /**
+     * @param array<string, bool> $enabled
+     * @param array<mixed>|null $submitted null if the form has not been submitted
+     * @param array<string, list<int>> $defaults
+     *
+     * @return array<string, list<int>>
+     */
     public static function resolveSelections(array $enabled, ?array $submitted, array $defaults): array
     {
         $selections = [];
@@ -119,8 +149,16 @@ class PluginReservationFilter
         return $selections;
     }
 
-    public static function applyCriteria(array &$criteria, $item, string $table, array $selections): bool
+    /**
+     * Get the conditions to add to the WHERE clause of a query on the items of a type
+     *
+     * @param array<string, list<int>> $selections
+     *
+     * @return list<array<mixed>>|null null if no item of this type can match
+     */
+    public static function getCriteria(CommonDBTM $item, string $table, array $selections): ?array
     {
+        $criteria = [];
         foreach (['locations_id', 'groups_id', 'states_id'] as $field) {
             $ids = self::normalizeIds($selections[$field] ?? []);
             if ($ids === []) {
@@ -161,12 +199,12 @@ class PluginReservationFilter
                     ]);
                     $matching = ['OR' => [$matching, ["$table.id" => ['NOT IN', $assigned]]]];
                 }
-                $criteria['WHERE'][] = $matching;
+                $criteria[] = $matching;
                 continue;
             }
             if (!$item->isField($field)) {
                 if (!$include_missing) {
-                    return false;
+                    return null;
                 }
                 continue;
             }
@@ -174,12 +212,15 @@ class PluginReservationFilter
             if ($include_unset) {
                 $matching = ['OR' => [$matching, ["$table.$field" => null], ["$table.$field" => 0]]];
             }
-            $criteria['WHERE'][] = $matching;
+            $criteria[] = $matching;
         }
-        return true;
+        return $criteria;
     }
 
-    public static function normalizeIds($values): array
+    /**
+     * @return list<int> valid ids found in the values, without duplicates
+     */
+    public static function normalizeIds(mixed $values): array
     {
         if (!is_array($values)) {
             return [];

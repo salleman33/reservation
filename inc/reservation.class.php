@@ -3,22 +3,42 @@
 use Glpi\DBAL\QueryExpression;
 use Glpi\Event;
 
-if (!defined('GLPI_ROOT')) {
-    die("Sorry. You can't access directly to this file");
-}
-
 // function getGLPIUrl()
 // {
 //    return str_replace("plugins/reservation/front/reservation.php", "", $_SERVER['SCRIPT_NAME']);
 // }
 
+/**
+ * @phpstan-type ReservationRow array{
+ *     reservations_id: int,
+ *     reservationitems_id: int,
+ *     users_id: int,
+ *     begin: string,
+ *     end: string,
+ *     comment: string,
+ *     baselinedate: string,
+ *     effectivedate: string|null,
+ *     mailingdate: string|null,
+ *     checkindate: string|null
+ * }
+ * @phpstan-type ItemRow array{
+ *     id: int,
+ *     items_id: int,
+ *     itemtype: class-string<CommonDBTM>,
+ *     name: string,
+ *     comment: string,
+ *     entities_id: int,
+ *     otherserial: string,
+ *     location: int|null
+ * }
+ */
 class PluginReservationReservation extends CommonDBTM
 {
     // From CommonDBChild
-    public static $reservations_id = 'reservations_id';
+    public static string $reservations_id = 'reservations_id';
 
     /**
-     * @param $nb  integer  for singular or plural
+     * @param int $nb for singular or plural
      **/
     public static function getTypeName($nb = 0)
     {
@@ -47,10 +67,11 @@ class PluginReservationReservation extends CommonDBTM
 
     /**
      * get all reservations info merged with plugin_reservation info
-     * @param string[] $filters [optional] filters to apply to DB request
-     * @return array GLPI reservations mixed with plugin reservations
+     * @param array<mixed> $filters [optional] filters to apply to DB request
+     * @param array<mixed> $options [optional] other filters
+     * @return list<ReservationRow> GLPI reservations mixed with plugin reservations
      */
-    public static function getAllReservations($filters = [], $options = [])
+    public static function getAllReservations(array $filters = [], array $options = []): array
     {
         global $DB;
 
@@ -58,7 +79,12 @@ class PluginReservationReservation extends CommonDBTM
         $reservation_table = getTableForItemType(Reservation::class);
         $plugin_table = getTableForItemType(__CLASS__);
 
-        $criteria = [
+        $where = [];
+        foreach (array_merge(array_values($filters), array_values($options)) as $filter) {
+            $where[] = [$filter];
+        }
+
+        $iterator = $DB->request([
             'FROM'   => [
                 $reservation_table,
             ],
@@ -70,45 +96,103 @@ class PluginReservationReservation extends CommonDBTM
                     ],
                 ],
             ],
-        ];
-        foreach ($filters as $filter) {
-            $criteria['WHERE'][] = [$filter];
-        }
-
-        foreach ($options as $option) {
-            $criteria['WHERE'][] = [$option];
-        }
-        $iterator = $DB->request($criteria);
+            'WHERE' => $where,
+        ]);
         foreach ($iterator as $row) {
-            $res[] = $row;
+            $row = PluginReservationValue::toArray($row);
+            $res[] = [
+                'reservations_id' => PluginReservationValue::toInt($row['reservations_id'] ?? 0),
+                'reservationitems_id' => PluginReservationValue::toInt($row['reservationitems_id'] ?? 0),
+                'users_id' => PluginReservationValue::toInt($row['users_id'] ?? 0),
+                'begin' => PluginReservationValue::toString($row['begin'] ?? ''),
+                'end' => PluginReservationValue::toString($row['end'] ?? ''),
+                'comment' => PluginReservationValue::toString($row['comment'] ?? ''),
+                'baselinedate' => PluginReservationValue::toString($row['baselinedate'] ?? ''),
+                'effectivedate' => PluginReservationValue::toNullableString($row['effectivedate'] ?? null),
+                'mailingdate' => PluginReservationValue::toNullableString($row['mailingdate'] ?? null),
+                'checkindate' => PluginReservationValue::toNullableString($row['checkindate'] ?? null),
+            ];
         }
 
         return $res;
     }
 
     /**
+     * Get the hardware concerned by a reservation
+     *
+     * @return CommonDBTM|null null if it has been deleted
+     */
+    public static function getReservedItem(Reservation $reservation): ?CommonDBTM
+    {
+        $reservationitem = new ReservationItem();
+        if (!$reservationitem->getFromDB(PluginReservationValue::toInt($reservation->fields['reservationitems_id'] ?? 0))) {
+            return null;
+        }
+        $item = getItemForItemtype(PluginReservationValue::toString($reservationitem->fields['itemtype']));
+        if (!($item instanceof CommonDBTM) || !$item->getFromDB(PluginReservationValue::toInt($reservationitem->fields['items_id']))) {
+            return null;
+        }
+        return $item;
+    }
+
+    /**
+     * @return list<class-string<CommonDBTM>> types of the hardware that can be reserved
+     */
+    public static function getReservableTypes(): array
+    {
+        global $CFG_GLPI;
+
+        $types = [];
+        foreach (PluginReservationValue::toArray($CFG_GLPI["reservation_types"]) as $itemtype) {
+            if (is_string($itemtype) && is_a($itemtype, CommonDBTM::class, true)) {
+                $types[] = $itemtype;
+            }
+        }
+        return $types;
+    }
+
+    /**
+     * Get the data shared by getAvailablesItems() and PluginReservationCategory::getReservationItems()
+     *
+     * @param array<mixed> $row
+     * @param class-string<CommonDBTM> $itemtype
+     *
+     * @return ItemRow
+     */
+    public static function getItemRow(array $row, string $itemtype): array
+    {
+        return [
+            'id' => PluginReservationValue::toInt($row['id'] ?? 0),
+            'items_id' => PluginReservationValue::toInt($row['items_id'] ?? 0),
+            'itemtype' => $itemtype,
+            'name' => PluginReservationValue::toString($row['name'] ?? ''),
+            'comment' => PluginReservationValue::toString($row['comment'] ?? ''),
+            'entities_id' => PluginReservationValue::toInt($row['entities_id'] ?? 0),
+            'otherserial' => PluginReservationValue::toString($row['otherserial'] ?? ''),
+            'location' => PluginReservationValue::toNullableInt($row['location'] ?? null),
+        ];
+    }
+
+    /**
      * get all available  reservation items for this date
      * @param string $begin the begin date with format "Y-m-d H:i:s"
      * @param string $end the end date with "Y-m-d H:i:s"
-     * @return array array of reservations items
+     * @param array<string, list<int>> $filters ids selected in the filters, see PluginReservationFilter
+     * @return list<ItemRow> array of reservations items
      */
-    public static function getAvailablesItems($begin, $end, array $filters = [])
+    public static function getAvailablesItems(string $begin, string $end, array $filters = []): array
     {
-        global $DB, $CFG_GLPI;
+        global $DB;
 
-        if (isset($_SESSION['glpi_saved']['PluginReservationMenu'])) {
-            $_POST = $_SESSION['glpi_saved']['PluginReservationMenu'];
-        }
+        PluginReservationMenu::restoreSavedForm();
 
         $result = [];
 
-        foreach ($CFG_GLPI["reservation_types"] as $itemtype) {
-            if (!($item = getItemForItemtype($itemtype))) {
-                continue;
-            }
+        foreach (self::getReservableTypes() as $itemtype) {
+            $item = getItemForItemtype($itemtype);
             $itemtable = getTableForItemType($itemtype);
             $itemname  = $item::getNameField();
-            $otherserial = new QueryExpression($DB->quote('') . ' AS ' . $DB::quoteName('otherserial'));
+            $otherserial = new QueryExpression("''", 'otherserial');
             if ($item->isField('otherserial')) {
                 $otherserial = "$itemtable.otherserial AS otherserial";
             }
@@ -140,21 +224,22 @@ class PluginReservationReservation extends CommonDBTM
                 'WHERE'        => [
                     'glpi_reservationitems.is_active'   => 1,
                     "$itemtable.is_deleted"             => 0,
-                ] + getEntitiesRestrictCriteria($itemtable, '', $_SESSION['glpiactiveentities'], $item->maybeRecursive()),
+                ] + getEntitiesRestrictCriteria($itemtable, '', Session::getActiveEntities(), $item->maybeRecursive()),
                 'ORDERBY'      => [
                     "$itemtable.entities_id",
                     "$itemtable.$itemname",
                 ],
             ];
+            $joins = [];
             if ($has_location) {
-                $criteria['LEFT JOIN']['glpi_locations'] = [
+                $joins['glpi_locations'] = [
                     'ON' => [
                         $itemtable => 'locations_id',
                         'glpi_locations' => 'id',
                     ],
                 ];
             }
-            $criteria['LEFT JOIN']['glpi_reservations'] = [
+            $joins['glpi_reservations'] = [
                 'ON'  => [
                     'glpi_reservationitems' => 'id',
                     'glpi_reservations'     => 'reservationitems_id', [
@@ -165,32 +250,35 @@ class PluginReservationReservation extends CommonDBTM
                     ],
                 ],
             ];
-            $criteria['WHERE'][] = ['glpi_reservations.id' => null];
+            $where = [['glpi_reservations.id' => null]];
 
-            if (!empty($_POST["reservation_types"])) {
-                $tmp = explode('#', $_POST["reservation_types"]);
-                $criteria['WHERE'][] = ['glpi_reservationitems.itemtype' => $tmp[0]];
+            $selected_type = PluginReservationValue::toString($_POST["reservation_types"] ?? '');
+            if (!empty($selected_type)) {
+                $tmp = explode('#', $selected_type);
+                $where[] = ['glpi_reservationitems.itemtype' => $tmp[0]];
                 if (
                     isset($tmp[1]) && ($tmp[0] === Peripheral::class)
                     && ($itemtype === Peripheral::class)
                 ) {
-                    $criteria['LEFT JOIN']['glpi_peripheraltypes'] = [
+                    $joins['glpi_peripheraltypes'] = [
                         'ON' => [
                             'glpi_peripherals'      => 'peripheraltypes_id',
                             'glpi_peripheraltypes'  => 'id',
                         ],
                     ];
-                    $criteria['WHERE'][] = ["$itemtable.peripheraltypes_id" => $tmp[1]];
+                    $where[] = ["$itemtable.peripheraltypes_id" => $tmp[1]];
                 }
             }
 
-            if (!PluginReservationFilter::applyCriteria($criteria, $item, $itemtable, $filters)) {
+            $filter_criteria = PluginReservationFilter::getCriteria($item, $itemtable, $filters);
+            if ($filter_criteria === null) {
                 continue;
             }
 
-            $iterator = $DB->request($criteria);
-            foreach ($iterator as $row) {
-                $result[] = array_merge($row, ['itemtype' => $itemtype]);
+            $criteria['LEFT JOIN'] = $joins;
+            $criteria['WHERE'] = array_merge($criteria['WHERE'], $where, $filter_criteria);
+            foreach ($DB->request($criteria) as $row) {
+                $result[] = self::getItemRow(PluginReservationValue::toArray($row), $itemtype);
             }
         }
         return $result;
@@ -199,9 +287,9 @@ class PluginReservationReservation extends CommonDBTM
     /**
      * Send an email for this reservation
      */
-    public static function sendMail($reservation_id)
+    public static function sendMail(int $reservation_id): bool
     {
-        global $DB, $CFG_GLPI;
+        global $DB;
         $reservation = new Reservation();
         $reservation->getFromDB($reservation_id);
         NotificationEvent::raiseEvent('plugin_reservation_expiration', $reservation);
@@ -213,7 +301,7 @@ class PluginReservationReservation extends CommonDBTM
                 'mailingdate' => date("Y-m-d H:i:s", time()),
             ],
             [
-                'reservations_id' => intval($reservation_id),
+                'reservations_id' => $reservation_id,
             ],
         );
 
@@ -224,11 +312,11 @@ class PluginReservationReservation extends CommonDBTM
             "inventory",
             sprintf(
                 __('%1$s sends email for the reservation %2$s'),
-                $_SESSION["glpiname"],
+                PluginReservationValue::toString($_SESSION["glpiname"] ?? ''),
                 $reservation_id,
             ),
         );
-        Toolbox::logInFile('reservations_plugin', "sendMail : " . $reservation_id . "\n", $force = false);
+        Toolbox::logInFile('reservations_plugin', "sendMail : " . $reservation_id . "\n");
         return true;
     }
 
@@ -236,9 +324,9 @@ class PluginReservationReservation extends CommonDBTM
      * checkout a reservation
      * @param int $reservation_id the id of reservation
      */
-    public static function checkoutReservation($reservation_id)
+    public static function checkoutReservation(int $reservation_id): bool
     {
-        global $DB, $CFG_GLPI;
+        global $DB;
 
         $tablename = getTableForItemType(__CLASS__);
         $DB->update(
@@ -247,7 +335,7 @@ class PluginReservationReservation extends CommonDBTM
                 'effectivedate' => date("Y-m-d H:i:s", time()),
             ],
             [
-                'reservations_id' => intval($reservation_id),
+                'reservations_id' => $reservation_id,
             ],
         );
 
@@ -257,7 +345,7 @@ class PluginReservationReservation extends CommonDBTM
                 'end' => date("Y-m-d H:i:s", time()),
             ],
             [
-                'id' => intval($reservation_id),
+                'id' => $reservation_id,
             ],
         );
 
@@ -268,11 +356,11 @@ class PluginReservationReservation extends CommonDBTM
             "inventory",
             sprintf(
                 __('%1$s marks the reservation %2$s as returned'),
-                $_SESSION["glpiname"],
+                PluginReservationValue::toString($_SESSION["glpiname"] ?? ''),
                 $reservation_id,
             ),
         );
-        Toolbox::logInFile('reservations_plugin', "checkoutReservation : " . $reservation_id . "\n", $force = false);
+        Toolbox::logInFile('reservations_plugin', "checkoutReservation : " . $reservation_id . "\n");
         return true;
     }
 
@@ -281,12 +369,12 @@ class PluginReservationReservation extends CommonDBTM
      * @since 2.2.0
      * @param int $reservation_id the id of reservation
      */
-    public static function checkinReservation($reservation_id)
+    public static function checkinReservation(int $reservation_id): bool
     {
         global $DB;
 
         $resa = new Reservation();
-        $resa->getFromDb($reservation_id);
+        $resa->getFromDB($reservation_id);
 
         $time = time();
         $time -= ($time % MINUTE_TIMESTAMP);
@@ -303,7 +391,7 @@ class PluginReservationReservation extends CommonDBTM
                     'checkindate' => date("Y-m-d H:i:s", time()),
                 ],
                 [
-                    'reservations_id' => intval($reservation_id),
+                    'reservations_id' => $reservation_id,
                 ],
             );
 
@@ -314,11 +402,11 @@ class PluginReservationReservation extends CommonDBTM
                 "inventory",
                 sprintf(
                     __('%1$s marks the reservation %2$s as gone'),
-                    $_SESSION["glpiname"],
+                    PluginReservationValue::toString($_SESSION["glpiname"] ?? ''),
                     $reservation_id,
                 ),
             );
-            Toolbox::logInFile('reservations_plugin', "checkinReservation : " . $reservation_id . "\n", $force = false);
+            Toolbox::logInFile('reservations_plugin', "checkinReservation : " . $reservation_id . "\n");
             NotificationEvent::raiseEvent('plugin_reservation_checkin', $resa);
             return true;
         }
@@ -330,10 +418,10 @@ class PluginReservationReservation extends CommonDBTM
      * @param int $item_id id of the item to add
      * @param int $reservation_id id of the concerned reservation
      */
-    public static function addItemToResa($item_id, $reservation_id)
+    public static function addItemToResa(int $item_id, int $reservation_id): bool
     {
         $resa = new Reservation();
-        $resa->getFromDb($reservation_id);
+        $resa->getFromDB($reservation_id);
 
         $rr = new Reservation();
         $input = [];
@@ -353,15 +441,15 @@ class PluginReservationReservation extends CommonDBTM
                 "inventory",
                 sprintf(
                     __('%1$s adds the reservation %2$s for item %3$s'),
-                    $_SESSION["glpiname"],
+                    PluginReservationValue::toString($_SESSION["glpiname"] ?? ''),
                     $newID,
                     $item_id,
                 ),
             );
-            Toolbox::logInFile('reservations_plugin', "addItemToResa : " . $item_id . " => " . $reservation_id . "\n", $force = false);
+            Toolbox::logInFile('reservations_plugin', "addItemToResa : " . $item_id . " => " . $reservation_id . "\n");
             return true;
         } else {
-            Toolbox::logInFile('reservations_plugin', "Error in addItemToResa : " . $item_id . " <=> " . $reservation_id . "\n", $force = false);
+            Toolbox::logInFile('reservations_plugin', "Error in addItemToResa : " . $item_id . " <=> " . $reservation_id . "\n");
         }
         return false;
     }
@@ -371,10 +459,10 @@ class PluginReservationReservation extends CommonDBTM
      * @param int $item_id id of the item to replace
      * @param int $reservation_id id of the concerned reservation
      */
-    public static function switchItemToResa($item_id, $reservation_id)
+    public static function switchItemToResa(int $item_id, int $reservation_id): bool
     {
         $resa = new Reservation();
-        $resa->getFromDb($reservation_id);
+        $resa->getFromDB($reservation_id);
 
         $input = $resa->fields;
         $input['reservationitems_id'] = $item_id;
@@ -388,15 +476,15 @@ class PluginReservationReservation extends CommonDBTM
                 "inventory",
                 sprintf(
                     __('%1$s switchs the reservation %2$s with item %3$s'),
-                    $_SESSION["glpiname"],
+                    PluginReservationValue::toString($_SESSION["glpiname"] ?? ''),
                     $reservation_id,
                     $item_id,
                 ),
             );
-            Toolbox::logInFile('reservations_plugin', "switchItemToResa : " . $item_id . " <=> " . $reservation_id . "\n", $force = false);
+            Toolbox::logInFile('reservations_plugin', "switchItemToResa : " . $item_id . " <=> " . $reservation_id . "\n");
             return true;
         } else {
-            Toolbox::logInFile('reservations_plugin', "Error in switchItemToResa : " . $item_id . " <=> " . $reservation_id . "\n", $force = false);
+            Toolbox::logInFile('reservations_plugin', "Error in switchItemToResa : " . $item_id . " <=> " . $reservation_id . "\n");
         }
         return false;
     }

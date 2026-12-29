@@ -7,7 +7,7 @@ include_once(__DIR__ . '/../inc/includes.php');
 $plugin = new Plugin();
 if ($plugin->isActivated("reservation")) {
     $PluginReservationConfig = new PluginReservationConfig();
-    Session::checkRightsOr("config", [CREATE, UPDATE, DELETE]);
+    Session::checkRightsOr(Config::$rightname, [CREATE, UPDATE, DELETE]);
 
     if (isset($_POST['reservation_filter_config'])) {
         $PluginReservationConfig->setConfigurationValue('filter_locations_enabled', ($_POST['filter_locations_enabled'] ?? '') === '1' ? '1' : '0');
@@ -33,7 +33,7 @@ if ($plugin->isActivated("reservation")) {
     }
 
     if (isset($_POST["mode_auto"])) {
-        $PluginReservationConfig->setMailAutomaticAction($_POST["mode_auto"]);
+        $PluginReservationConfig->setMailAutomaticAction(PluginReservationValue::toInt($_POST["mode_auto"]));
         $PluginReservationConfig->setConfigurationValue("mode_auto", $_POST["mode_auto"]);
     }
     if (isset($_POST["extension_time"])) {
@@ -87,7 +87,7 @@ if ($plugin->isActivated("reservation")) {
 
     Html::header(PluginReservationReservation::getTypeName(2), '', "plugins", "Reservation");
     if (isset($_POST['configCategorySubmit'])) {
-        $PluginReservationConfig->showForm(2, [$_POST['configCategorySubmit']]);
+        $PluginReservationConfig->showForm(2, ['category' => $_POST['configCategorySubmit']]);
     } else {
         $PluginReservationConfig->showForm(1);
     }

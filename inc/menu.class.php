@@ -2,16 +2,15 @@
 
 use Glpi\Application\View\TemplateRenderer;
 
-if (!defined('GLPI_ROOT')) {
-    die("Sorry. You can't access directly to this file");
-}
+use function Safe\mktime;
+use function Safe\strtotime;
 
 /**
  * Get the data displayed in the tooltip of an item, see item_tooltip.html.twig
  *
  * @return array{comment: string, fields: list<array{label: string, value: string}>}|null null if there is no tooltip to show
  */
-function getToolTipforItem($item): ?array
+function getToolTipforItem(?CommonDBTM $item): ?array
 {
     $config = new PluginReservationConfig();
 
@@ -19,13 +18,13 @@ function getToolTipforItem($item): ?array
         return null;
     }
 
-    if (!($item instanceof CommonDBTM) || (int) ($item->fields['id'] ?? 0) <= 0 || !$item->can($item->getID(), READ)) {
+    if ($item === null || $item->getID() <= 0 || !$item->can($item->getID(), READ)) {
         return null;
     }
 
     $comment = '';
     if ($config->getConfigurationValue("comment")) {
-        $comment = (string) ($item->fields["comment"] ?? '');
+        $comment = PluginReservationValue::toString($item->fields["comment"] ?? '');
     }
 
     $fields = [];
@@ -36,10 +35,10 @@ function getToolTipforItem($item): ?array
         $fields[] = ['label' => __('Group'), 'value' => getGroupFromItem($item)];
     }
     if ($config->getConfigurationValue("inventory") && array_key_exists("otherserial", $item->fields)) {
-        $fields[] = ['label' => __('Inventory number'), 'value' => $item->fields["otherserial"]];
+        $fields[] = ['label' => __('Inventory number'), 'value' => PluginReservationValue::toString($item->fields["otherserial"])];
     }
     if ($config->getConfigurationValue("serial") && array_key_exists("serial", $item->fields)) {
-        $fields[] = ['label' => __('Serial number'), 'value' => $item->fields["serial"]];
+        $fields[] = ['label' => __('Serial number'), 'value' => PluginReservationValue::toString($item->fields["serial"])];
     }
     if ($config->getConfigurationValue("man_model")) {
         $fields[] = [
@@ -54,12 +53,11 @@ function getToolTipforItem($item): ?array
     return ['comment' => $comment, 'fields' => $fields];
 }
 
-function getGroupFromItem($item)
+function getGroupFromItem(CommonDBTM $item): string
 {
-    $group_ids = (array) $item->fields['groups_id'];
     $group_names = [];
-    foreach ($group_ids as $group_id) {
-        $group_name = Dropdown::getDropdownName('glpi_groups', $group_id);
+    foreach ((array) $item->fields['groups_id'] as $group_id) {
+        $group_name = Dropdown::getDropdownName('glpi_groups', PluginReservationValue::toInt($group_id));
         if ($group_name !== '') {
             $group_names[] = $group_name;
         }
@@ -67,58 +65,60 @@ function getGroupFromItem($item)
     return implode(', ', $group_names);
 }
 
-function getLocationFromItem($item)
+function getLocationFromItem(CommonDBTM $item): string
 {
-    $location_id = $item->fields["locations_id"];
     $location_tmp = new Location();
-    $location_tmp->getFromDB($location_id);
+    $location_tmp->getFromDB(PluginReservationValue::toInt($item->fields["locations_id"]));
     return $location_tmp->getName();
 }
 
-function getStatusFromItem($item)
+function getStatusFromItem(CommonDBTM $item): string
 {
-    $states_id = $item->fields["states_id"];
     $states_tmp = new State();
-    $states_tmp->getFromDB($states_id);
+    $states_tmp->getFromDB(PluginReservationValue::toInt($item->fields["states_id"]));
     return $states_tmp->getName();
 }
 
-function getManufacturerFromItem($item)
+function getManufacturerFromItem(CommonDBTM $item): string
 {
-    $manufacturer_id = $item->fields["manufacturers_id"];
     $manufacturer_tmp = new Manufacturer();
-    $manufacturer_tmp->getFromDB($manufacturer_id);
+    $manufacturer_tmp->getFromDB(PluginReservationValue::toInt($item->fields["manufacturers_id"] ?? 0));
     return $manufacturer_tmp->getName();
 }
 
-function getModelFromItem($item)
+function getModelFromItem(CommonDBTM $item): string
 {
     global $DB;
-    $typemodel = "N/A";
+
     $modeltable = getSingular($item->getTable()) . "models";
-    if ($modeltable) {
+    $modelfield = getForeignKeyFieldForTable($modeltable);
+    if (!$item->isField($modelfield)) {
+        // field not found, trying other method
+        $modeltable = substr($item->getTable(), 0, -1) . "models";
         $modelfield = getForeignKeyFieldForTable($modeltable);
-        if ($modelfield) {
-            if (!$item->isField($modelfield)) {
-                // field not found, trying other method
-                $modeltable = substr($item->getTable(), 0, -1) . "models";
-                $modelfield = getForeignKeyFieldForTable($modeltable);
-            }
-            if ($DB->tableExists($modeltable)) {
-                $query = "SELECT `$modeltable`.`name` AS model
-                    FROM `$modeltable` 
-                    WHERE `$modeltable`.`id` = " . $item->fields[$modelfield];
-                if ($resmodel = $DB->doQuery($query)) {
-                    while ($rowModel = $DB->fetchAssoc($resmodel)) {
-                        $typemodel = $rowModel["model"];
-                    }
-                }
-            }
-        }
     }
-    return $typemodel;
+    if (!$DB->tableExists($modeltable)) {
+        return "N/A";
+    }
+
+    $iterator = $DB->request([
+        'SELECT' => 'name',
+        'FROM' => $modeltable,
+        'WHERE' => ['id' => PluginReservationValue::toInt($item->fields[$modelfield] ?? 0)],
+    ]);
+    foreach ($iterator as $row) {
+        return PluginReservationValue::toString(PluginReservationValue::toArray($row)['name'] ?? '');
+    }
+    return "N/A";
 }
 
+/**
+ * @phpstan-import-type ReservationRow from PluginReservationReservation
+ * @phpstan-import-type ItemRow from PluginReservationReservation
+ * @phpstan-import-type CategoryItemRow from PluginReservationCategory
+ *
+ * @phpstan-type Category array{name: string, items: list<array<string, mixed>>}
+ */
 class PluginReservationMenu extends CommonGLPI
 {
     public static function getTypeName($nb = 0)
@@ -193,59 +193,137 @@ class PluginReservationMenu extends CommonGLPI
 
         $tabs = [];
         if ($tabmine) {
-            array_push($tabs, 'PluginReservationMenu::displayTabContentForMyReservations');
+            $tabs[] = self::displayTabContentForMyReservations(...);
         }
 
         if ($tabcurrent) {
-            array_push($tabs, 'PluginReservationMenu::displayTabContentForCurrentReservations');
+            $tabs[] = self::displayTabContentForCurrentReservations(...);
         }
 
         if ($tabcoming) {
-            array_push($tabs, 'PluginReservationMenu::displayTabContentForAllReservations');
+            $tabs[] = self::displayTabContentForAllReservations(...);
         }
 
-        array_push($tabs, 'PluginReservationMenu::displayTabContentForAvailableHardware');
+        $tabs[] = self::displayTabContentForAvailableHardware(...);
 
         if (array_key_exists($tabnum - 1, $tabs)) {
-            $tabs[$tabnum - 1]($item);
+            $tabs[$tabnum - 1]();
         }
         return true;
     }
 
-    public static function getDateFormat()
+    /**
+     * Get the date format chosen by the user
+     */
+    public static function getDateFormat(): string
     {
-        $format = $_SESSION["glpidate_format"];
+        return match (PluginReservationValue::toInt($_SESSION["glpidate_format"] ?? 0)) {
+            1 => 'd-m-Y',
+            2 => 'm-d-y',
+            default => 'Y-m-d',
+        };
+    }
 
-        switch ($format) {
-            case '0':
-                return 'Y-m-d';
-                break;
-            case '1':
-                return 'd-m-Y';
-                break;
-            case '2':
-                return 'm-d-y';
-                break;
+    /**
+     * Get the opening hours of a day, as defined in the configuration of GLPI
+     *
+     * @return array{begin: string, end: string}
+     */
+    public static function getDayPeriod(int $timestamp): array
+    {
+        global $CFG_GLPI;
+
+        $period = [];
+        foreach (['planning_begin', 'planning_end'] as $name) {
+            $time = explode(':', PluginReservationValue::toString($CFG_GLPI[$name] ?? ''));
+            $period[] = date('Y-m-d H:i:s', mktime(
+                (int) $time[0],
+                (int) ($time[1] ?? 0),
+                0,
+                (int) date('m', $timestamp),
+                (int) date('d', $timestamp),
+                (int) date('Y', $timestamp),
+            ));
+        }
+        return ['begin' => $period[0], 'end' => $period[1]];
+    }
+
+    /**
+     * Get the period shown until the user chooses another one: from now to the end of the day
+     *
+     * @return array{begin: string, end: string}
+     */
+    public static function getDefaultPeriod(): array
+    {
+        $now = time();
+        $begin = date('Y-m-d H:i:s', $now);
+        $end = self::getDayPeriod($now)['end'];
+        return [
+            'begin' => $begin,
+            'end' => $end > $begin ? $end : date('Y-m-d 23:59:00', $now),
+        ];
+    }
+
+    /**
+     * Get the period chosen by the user
+     *
+     * @return array{begin: string, end: string}
+     */
+    public static function getSelectedPeriod(): array
+    {
+        $dates = PluginReservationValue::toArray($_SESSION['glpi_plugin_reservation_form_dates'] ?? []);
+        if (!isset($dates['begin'], $dates['end'])) {
+            return self::getDefaultPeriod();
+        }
+        return [
+            'begin' => PluginReservationValue::toString($dates['begin']),
+            'end' => PluginReservationValue::toString($dates['end']),
+        ];
+    }
+
+    /**
+     * Keep the submitted form in the session, for the tabs which are loaded later
+     */
+    public static function saveForm(): void
+    {
+        $saved = PluginReservationValue::toArray($_SESSION['glpi_saved'] ?? []);
+        $saved['PluginReservationMenu'] = $_POST;
+        $_SESSION['glpi_saved'] = $saved;
+    }
+
+    public static function forgetSavedForm(): void
+    {
+        $saved = PluginReservationValue::toArray($_SESSION['glpi_saved'] ?? []);
+        unset($saved['PluginReservationMenu']);
+        $_SESSION['glpi_saved'] = $saved;
+    }
+
+    public static function restoreSavedForm(): void
+    {
+        $saved = PluginReservationValue::toArray($_SESSION['glpi_saved'] ?? []);
+        if (is_array($saved['PluginReservationMenu'] ?? null)) {
+            $_POST = $saved['PluginReservationMenu'];
         }
     }
 
     /**
+     * @param list<ReservationRow> $reservations
      *
+     * @return array<int, non-empty-list<ReservationRow>> reservations of each user, sorted by user id
      */
-    public static function arrayGroupBy($array, $element)
+    private static function groupByUser(array $reservations): array
     {
         $result = [];
-        foreach ($array as $one) {
-            $result[$one[$element]][] = $one;
+        foreach ($reservations as $reservation) {
+            $result[$reservation['users_id']][] = $reservation;
         }
+        ksort($result);
         return $result;
     }
 
-    public static function displayTabContentForMyReservations()
+    public static function displayTabContentForMyReservations(): void
     {
-        $form_dates = $_SESSION['glpi_plugin_reservation_form_dates'];
-        $begin = $form_dates["begin"];
-        $end = $form_dates["end"];
+        ['begin' => $begin, 'end' => $end] = self::getSelectedPeriod();
         $user_id = $_SESSION['glpiID'];
 
         $filters = [
@@ -256,26 +334,20 @@ class PluginReservationMenu extends CommonGLPI
             ],
         ];
         $list = PluginReservationReservation::getAllReservations($filters);
-        $ReservationsOfUser = self::arrayGroupBy($list, 'users_id');
-        ksort($ReservationsOfUser);
 
-        self::displayTabReservations($begin, $end, $ReservationsOfUser, true);
+        self::displayTabReservations($begin, $end, self::groupByUser($list), true);
     }
 
     /**
      *
      */
-    public static function displayTabContentForCurrentReservations()
+    public static function displayTabContentForCurrentReservations(): void
     {
-        global $CFG_GLPI, $DB;
-
         if (!Session::haveRightsOr(ReservationItem::$rightname, [READ, ReservationItem::RESERVEANITEM])) {
-            return false;
+            return;
         }
 
-        $form_dates = $_SESSION['glpi_plugin_reservation_form_dates'];
-        $begin = $form_dates["begin"];
-        $end = $form_dates["end"];
+        ['begin' => $begin, 'end' => $end] = self::getSelectedPeriod();
 
         $filters = [
             'AND' => [
@@ -284,21 +356,16 @@ class PluginReservationMenu extends CommonGLPI
             ],
         ];
         $list = PluginReservationReservation::getAllReservations($filters);
-        $ReservationsByUser = self::arrayGroupBy($list, 'users_id');
-        ksort($ReservationsByUser);
-        //Toolbox::logInFile('reservations_plugin', "reservations_list : ".json_encode($list)."\n", $force = false);
 
-        self::displayTabReservations($begin, $end, $ReservationsByUser, false);
+        self::displayTabReservations($begin, $end, self::groupByUser($list), false);
     }
 
     /**
      *
      */
-    public static function displayTabContentForAllReservations()
+    public static function displayTabContentForAllReservations(): void
     {
-        $form_dates = $_SESSION['glpi_plugin_reservation_form_dates'];
-        $begin = $form_dates["begin"];
-        $end = $form_dates["end"];
+        ['begin' => $begin, 'end' => $end] = self::getSelectedPeriod();
 
         $filters = [
             'AND' => [
@@ -306,33 +373,30 @@ class PluginReservationMenu extends CommonGLPI
             ],
         ];
         $list = PluginReservationReservation::getAllReservations($filters);
-        $ReservationsByUser = self::arrayGroupBy($list, 'users_id');
-        ksort($ReservationsByUser);
 
-        self::displayTabReservations($begin, $end, $ReservationsByUser, true);
+        self::displayTabReservations($begin, $end, self::groupByUser($list), true);
     }
 
-    private static function filterEntitiesItems($ReservationsByUser)
+    /**
+     * Keep only the reservations of the items that the user can access
+     *
+     * @param array<int, non-empty-list<ReservationRow>> $ReservationsByUser
+     *
+     * @return array<int, non-empty-list<ReservationRow>>
+     */
+    private static function filterEntitiesItems(array $ReservationsByUser): array
     {
-        global $DB;
         $filteredArray = [];
 
         foreach ($ReservationsByUser as $reservation_user => $reservations_user_list) {
-            $itemsForUser = [];
-
             foreach ($reservations_user_list as $reservation_user_info) {
                 $reservation = new Reservation();
                 $reservation->getFromDB($reservation_user_info['reservations_id']);
-                $reservationitems = $reservation->getConnexityItem('reservationitem', 'reservationitems_id');
-                $item = $reservationitems->getConnexityItem($reservationitems->fields['itemtype'], 'items_id');
+                $item = PluginReservationReservation::getReservedItem($reservation);
 
-                if (Session::haveAccessToEntity($item->fields["entities_id"])) {
-                    array_push($itemsForUser, $reservation_user_info);
+                if ($item !== null && Session::haveAccessToEntity(PluginReservationValue::toInt($item->fields["entities_id"] ?? 0))) {
+                    $filteredArray[$reservation_user][] = $reservation_user_info;
                 }
-            }
-
-            if (count($itemsForUser)) {
-                $filteredArray[$reservation_user] = $itemsForUser;
             }
         }
         return $filteredArray;
@@ -347,9 +411,9 @@ class PluginReservationMenu extends CommonGLPI
     }
 
     /**
-     *
+     * @param array<int, non-empty-list<ReservationRow>> $listResaByUser
      */
-    private static function displayTabReservations($begin, $end, $listResaByUser, $includeFuture)
+    private static function displayTabReservations(string $begin, string $end, array $listResaByUser, bool $includeFuture): void
     {
         $config = new PluginReservationConfig();
         $only_ckeckin_own = $config->getConfigurationValue("only_ckeckin_own", 1);
@@ -359,13 +423,9 @@ class PluginReservationMenu extends CommonGLPI
             usort($reservations_user_list, function ($a, $b) {
                 return strnatcmp($a['begin'], $b['begin']);
             });
-            $user = new User();
-            $user->getFromDB($reservation_user);
-            $reservation_user_id = $user->fields["id"];
-
             $can_edit = !$only_ckeckin_own
-                || $_SESSION['glpiID'] == $reservation_user_id
-                || Session::haveRight("reservation", DELETE);
+                || Session::getLoginUserID() == $reservation_user
+                || Session::haveRight(Reservation::$rightname, DELETE);
 
             $rows = [];
             foreach (self::getPeriodSizes($reservations_user_list) as $index => $period_size) {
@@ -379,7 +439,7 @@ class PluginReservationMenu extends CommonGLPI
             }
 
             $users[] = [
-                'name' => formatUserName($reservation_user_id, $user->fields["name"], $user->fields["realname"], $user->fields["firstname"]),
+                'name' => getUserName($reservation_user, disable_anon: true),
                 'reservations' => $rows,
             ];
         }
@@ -396,25 +456,27 @@ class PluginReservationMenu extends CommonGLPI
     /**
      * Group consecutive reservations made on the same period
      *
-     * @param array $reservations reservations sorted by begin date
+     * @param list<ReservationRow> $reservations reservations sorted by begin date
      * @return array<int, int> for each reservation, size of the period it starts, or 0 if it belongs to the previous one
      */
     private static function getPeriodSizes(array $reservations): array
     {
         $sizes = [];
         $first = 0;
+        $size = 0;
         foreach ($reservations as $index => $reservation) {
             if (
                 $index > 0
                 && $reservation['begin'] == $reservations[$first]['begin']
                 && $reservation['end'] == $reservations[$first]['end']
             ) {
-                $sizes[$first]++;
+                $size++;
                 $sizes[$index] = 0;
             } else {
                 $first = $index;
-                $sizes[$index] = 1;
+                $size = 1;
             }
+            $sizes[$first] = $size;
         }
         return $sizes;
     }
@@ -422,16 +484,17 @@ class PluginReservationMenu extends CommonGLPI
     /**
      * Get the data needed to display a reservation, see reservations_list.html.twig
      *
-     * @param array $reservation_info reservation merged with plugin data
-     * @param array $period reservations of the period started by this one, empty if it does not start a period
+     * @param ReservationRow $reservation_info reservation merged with plugin data
+     * @param list<ReservationRow> $period reservations of the period started by this one, empty if it does not start a period
+     *
+     * @return array<string, mixed>
      */
     private static function getReservationRow(array $reservation_info, array $period, bool $can_edit, string $begin, string $end): array
     {
         $id = $reservation_info['reservations_id'];
         $reservation = new Reservation();
         $reservation->getFromDB($id);
-        $reservationitems = $reservation->getConnexityItem('reservationitem', 'reservationitems_id');
-        $item = $reservationitems->getConnexityItem($reservationitems->fields['itemtype'], 'items_id');
+        $item = PluginReservationReservation::getReservedItem($reservation);
 
         $baselinedate = $reservation_info['baselinedate'];
         $is_returned = $reservation_info['effectivedate'] != null;
@@ -446,10 +509,10 @@ class PluginReservationMenu extends CommonGLPI
 
         $available_items = [];
         if ($can_edit) {
-            foreach (PluginReservationReservation::getAvailablesItems($reservation->fields['begin'], $reservation->fields['end']) as $available_item) {
+            foreach (PluginReservationReservation::getAvailablesItems($reservation_info['begin'], $reservation_info['end']) as $available_item) {
                 $available_items[] = [
                     'id' => $available_item['id'],
-                    'label' => getItemForItemtype($available_item['itemtype'])->getTypeName() . ' - ' . $available_item["name"],
+                    'label' => $available_item['itemtype']::getTypeName() . ' - ' . $available_item["name"],
                 ];
             }
         }
@@ -458,16 +521,16 @@ class PluginReservationMenu extends CommonGLPI
 
         return [
             'id' => $id,
-            'item_name' => $item->fields['name'],
-            'item_url' => $item->getFormURLWithID($item->fields['id']),
+            'item_name' => $item === null ? NOT_AVAILABLE : PluginReservationValue::toString($item->fields['name'] ?? ''),
+            'item_url' => $item === null ? '' : $item::getFormURLWithID($item->getID()),
             'tooltip' => getToolTipforItem($item),
             'state' => $state,
             'first_of_period' => $period !== [],
             'period_size' => count($period),
-            'begin' => self::formatDateTime($reservation->fields['begin']),
+            'begin' => self::formatDateTime($reservation_info['begin']),
             'end' => self::formatDateTime($baselinedate),
-            'comment' => $reservation->fields['comment'],
-            'is_leaving' => date("Y-m-d", strtotime($reservation->fields['begin'])) == date("Y-m-d", strtotime($begin)),
+            'comment' => $reservation_info['comment'],
+            'is_leaving' => date("Y-m-d", strtotime($reservation_info['begin'])) == date("Y-m-d", strtotime($begin)),
             'is_returning' => date("Y-m-d", strtotime($baselinedate)) == date("Y-m-d", strtotime($end)),
             'checkin_date' => $reservation_info['checkindate'] != null ? self::formatDateTime($reservation_info['checkindate']) : null,
             'checkout_date' => $is_returned ? self::formatDateTime($reservation_info['effectivedate'], '\à H:i:s') : null,
@@ -476,16 +539,18 @@ class PluginReservationMenu extends CommonGLPI
             'edit_url' => Toolbox::getItemTypeFormURL('Reservation') . '?id=' . $id,
             'multiedit_url' => 'multiedit.form.php?' . http_build_query(['ids' => $ids]),
             'can_mail' => $baselinedate < date("Y-m-d H:i", time()) && !$is_returned,
-            'mailing_date' => isset($reservation_info['mailingdate']) ? self::formatDateTime($reservation_info['mailingdate']) : null,
+            'mailing_date' => $reservation_info['mailingdate'] !== null ? self::formatDateTime($reservation_info['mailingdate']) : null,
         ];
     }
 
     /**
      * largement inspiré de la methode ReservationItem::showListSimple
+     *
+     * @return array<string, string> names of the types, and of the peripheral types, that can be reserved
      */
-    public static function getReservationTypes()
+    public static function getReservationTypes(): array
     {
-        global $CFG_GLPI, $DB;
+        global $DB;
 
         $reservation_types     = [];
 
@@ -495,13 +560,13 @@ class PluginReservationMenu extends CommonGLPI
             'FROM'            => 'glpi_reservationitems',
             'WHERE'           => [
                 'is_active' => 1,
-            ] + getEntitiesRestrictCriteria('glpi_reservationitems', 'entities_id', $_SESSION['glpiactiveentities'], true),
+            ] + getEntitiesRestrictCriteria('glpi_reservationitems', 'entities_id', Session::getActiveEntities(), true),
         ]);
 
         foreach ($iterator as $data) {
-            /** @var array{itemtype: string} $data */
-            if (is_a($data['itemtype'], CommonDBTM::class, true)) {
-                $reservation_types[$data['itemtype']] = $data['itemtype']::getTypeName();
+            $itemtype = PluginReservationValue::toString(PluginReservationValue::toArray($data)['itemtype'] ?? '');
+            if (is_a($itemtype, CommonDBTM::class, true)) {
+                $reservation_types[$itemtype] = $itemtype::getTypeName();
             }
         }
 
@@ -529,13 +594,14 @@ class PluginReservationMenu extends CommonGLPI
                 'itemtype'           => 'Peripheral',
                 'is_active'          => 1,
                 'peripheraltypes_id' => ['>', 0],
-            ] + getEntitiesRestrictCriteria('glpi_reservationitems', 'entities_id', $_SESSION['glpiactiveentities'], true),
+            ] + getEntitiesRestrictCriteria('glpi_reservationitems', 'entities_id', Session::getActiveEntities(), true),
             'ORDERBY'   => 'glpi_peripheraltypes.name',
         ]);
 
         foreach ($iterator as $ptype) {
-            $id = $ptype['id'];
-            $reservation_types["Peripheral#$id"] = $ptype['name'];
+            $ptype = PluginReservationValue::toArray($ptype);
+            $id = PluginReservationValue::toInt($ptype['id'] ?? 0);
+            $reservation_types["Peripheral#$id"] = PluginReservationValue::toString($ptype['name'] ?? '');
         }
 
         return $reservation_types;
@@ -544,24 +610,21 @@ class PluginReservationMenu extends CommonGLPI
     /**
      *
      */
-    public static function displayTabContentForAvailableHardware()
+    public static function displayTabContentForAvailableHardware(): void
     {
         if (!Session::haveRightsOr(ReservationItem::$rightname, [READ, ReservationItem::RESERVEANITEM])) {
-            return false;
+            return;
         }
 
-        if (isset($_SESSION['glpi_saved']['PluginReservationMenu'])) {
-            $_POST = $_SESSION['glpi_saved']['PluginReservationMenu'];
-        }
-        $begin = $_SESSION['glpi_plugin_reservation_form_dates']["begin"];
-        $end   = $_SESSION['glpi_plugin_reservation_form_dates']["end"];
+        self::restoreSavedForm();
+        ['begin' => $begin, 'end' => $end] = self::getSelectedPeriod();
 
         $plugin_config = new PluginReservationConfig();
         $custom_categories = $plugin_config->getConfigurationValue("custom_categories", 0);
         $filter_selections = PluginReservationFilter::visibleSelections(
             PluginReservationFilter::resolveSelections(
                 PluginReservationFilter::getEnabled(),
-                $_SESSION['glpi_plugin_reservation_filters'] ?? [],
+                PluginReservationValue::toArray($_SESSION['glpi_plugin_reservation_filters'] ?? []),
                 [],
             ),
         );
@@ -584,9 +647,11 @@ class PluginReservationMenu extends CommonGLPI
     }
 
     /**
-     * @return list<array{name: string, items: array}> non-empty categories, see available_items.html.twig
+     * @param list<CategoryItemRow> $available_reservationsitem
+     *
+     * @return list<Category> non-empty categories, see available_items.html.twig
      */
-    private static function getItemsInCustomCategories($available_reservationsitem = []): array
+    private static function getItemsInCustomCategories(array $available_reservationsitem): array
     {
         $plugin_config = new PluginReservationConfig();
         $use_items_types = $plugin_config->getConfigurationValue("use_items_types", 0);
@@ -626,14 +691,14 @@ class PluginReservationMenu extends CommonGLPI
     }
 
     /**
-     * @return list<array{name: string, items: array}> non-empty categories, see available_items.html.twig
+     * @param array<ItemRow|CategoryItemRow> $available_reservationsitem
+     *
+     * @return list<Category> non-empty categories, see available_items.html.twig
      */
-    private static function getItemsInTypesCategories($available_reservationsitem = []): array
+    private static function getItemsInTypesCategories(array $available_reservationsitem): array
     {
-        global $CFG_GLPI;
-
         $categories = [];
-        foreach ($CFG_GLPI["reservation_types"] as $itemtype) {
+        foreach (PluginReservationReservation::getReservableTypes() as $itemtype) {
             $type_items = array_filter(
                 $available_reservationsitem,
                 function ($element) use ($itemtype) {
@@ -641,7 +706,7 @@ class PluginReservationMenu extends CommonGLPI
                 },
             );
             if ($type_items !== []) {
-                $categories[] = self::getCategory(getItemForItemtype($itemtype)->getTypeName(), $type_items);
+                $categories[] = self::getCategory($itemtype::getTypeName(), $type_items);
             }
         }
         return $categories;
@@ -649,6 +714,10 @@ class PluginReservationMenu extends CommonGLPI
 
     /**
      * Get the data needed to display a category of available items
+     *
+     * @param array<ItemRow|CategoryItemRow> $category_items
+     *
+     * @return Category
      */
     private static function getCategory(string $category_name, array $category_items): array
     {
@@ -660,9 +729,9 @@ class PluginReservationMenu extends CommonGLPI
             $item->getFromDB($reservation_item['items_id']);
             $items[] = [
                 'id' => $reservation_item['id'],
-                'name' => $item->fields['name'],
-                'url' => $item->getFormURLWithID($item->fields['id']),
-                'comment' => $reservation_item['comment'] ?? '',
+                'name' => PluginReservationValue::toString($item->fields['name'] ?? ''),
+                'url' => $item::getFormURLWithID($item->getID()),
+                'comment' => $reservation_item['comment'],
                 'entity' => $showentity ? Dropdown::getDropdownName("glpi_entities", $reservation_item["entities_id"]) : '',
                 'tooltip' => getToolTipforItem($item),
             ];

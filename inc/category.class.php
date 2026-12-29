@@ -1,17 +1,33 @@
 <?php
 
 use Glpi\DBAL\QueryExpression;
+use Safe\Exceptions\JsonException;
 
-if (!defined('GLPI_ROOT')) {
-    die("Sorry. You can't access directly to this file");
-}
+use function Safe\json_decode;
+use function Safe\preg_match;
 
 include_once(__DIR__ . '/includes.php');
 
+/**
+ * @phpstan-type CategoryItemRow array{
+ *     id: int,
+ *     items_id: int,
+ *     itemtype: class-string<CommonDBTM>,
+ *     name: string,
+ *     comment: string,
+ *     entities_id: int,
+ *     otherserial: string,
+ *     location: int|null,
+ *     is_active: int,
+ *     category_name: string|null,
+ *     category_id: int|null,
+ *     items_priority: int|null
+ * }
+ */
 class PluginReservationCategory extends CommonDBTM
 {
     /**
-     * @param $nb  integer  for singular or plural
+     * @param int $nb for singular or plural
      **/
     public static function getTypeName($nb = 0)
     {
@@ -19,43 +35,28 @@ class PluginReservationCategory extends CommonDBTM
     }
 
     /**
-     * @return array categories of items
+     * @return list<string> names of the categories, in alphabetical order
      */
-    public static function getCategoriesNames($filters = [])
+    public static function getCategoriesNames(): array
     {
         global $DB;
 
-        $res = [];
-        // $categories_table = PluginReservationCategory::getTable();
-        $categories_table = getTableForItemType(__CLASS__);
-
-        // $where = "WHERE " . $categories_table . ".reservations_id = " . $reservation_table . ".id";
-        $where = '';
-        // foreach ($filters as $filter) {
-        //    $where .= " AND " . $filter;
-        // }
-
-        $query = "SELECT name
-             FROM $categories_table
-             $where
-             ORDER BY lower(name)";
-
-        // Toolbox::logInFile('reservations_plugin', "QUERY  : ".$query."\n", $force = false);
-
-        if ($result = $DB->doQuery($query)) {
-            if ($DB->numrows($result) > 0) {
-                while ($row = $DB->fetchAssoc($result)) {
-                    $res[] = $row['name'];
-                }
-            }
+        $names = [];
+        $iterator = $DB->request([
+            'SELECT' => 'name',
+            'FROM' => self::getTable(),
+            'ORDERBY' => new QueryExpression('LOWER(' . $DB::quoteName('name') . ')'),
+        ]);
+        foreach ($iterator as $row) {
+            $names[] = PluginReservationValue::toString(PluginReservationValue::toArray($row)['name'] ?? '');
         }
-        return $res;
+        return $names;
     }
 
     /**
      * add a category in database
      */
-    private function addCategory($name)
+    private function addCategory(string $name): void
     {
         global $DB;
         $categories_table = getTableForItemType(__CLASS__);
@@ -71,7 +72,7 @@ class PluginReservationCategory extends CommonDBTM
     /**
      * delete a category in database
      */
-    private function deleteCategory($name)
+    private function deleteCategory(string $name): void
     {
         global $DB;
         $categories_table = getTableForItemType(__CLASS__);
@@ -97,29 +98,26 @@ class PluginReservationCategory extends CommonDBTM
 
     /**
      * get reservation items merged with their category configs (id, name, priority)
-     * @return array list of reservation items like [{"id":"1","comment":"Windows 10","name":"computer 1","entities_id":"0","category_name":"Windows","category_id":"11","items_priority":"1","items_id":"1","itemtype":"Computer"}{...}{...}],
+     * @param string $begin [optional] begin date, to get only the items reserved or available on a period
+     * @param string $end [optional] end date
+     * @param bool $available true to get only the items available on the period
+     * @param array{filter_is_active?: bool, availability_filters?: array<string, list<int>>} $optional
+     * @return list<CategoryItemRow>
      */
-    public static function getReservationItems($begin = '', $end = '', $available = false, $optional = [])
+    public static function getReservationItems(string $begin = '', string $end = '', bool $available = false, array $optional = []): array
     {
-        global $DB, $CFG_GLPI;
+        global $DB;
 
-        if (isset($_SESSION['glpi_saved']['PluginReservationMenu'])) {
-            $_POST = $_SESSION['glpi_saved']['PluginReservationMenu'];
-        }
+        PluginReservationMenu::restoreSavedForm();
 
-        $filter_is_active = true;
-        if (isset($optional["filter_is_active"])) {
-            $filter_is_active = $optional["filter_is_active"];
-        }
+        $filter_is_active = $optional["filter_is_active"] ?? true;
         $result = [];
 
-        foreach ($CFG_GLPI["reservation_types"] as $itemtype) {
-            if (!($item = getItemForItemtype($itemtype))) {
-                continue;
-            }
+        foreach (PluginReservationReservation::getReservableTypes() as $itemtype) {
+            $item = getItemForItemtype($itemtype);
             $itemtable = getTableForItemType($itemtype);
             $itemname  = $item::getNameField();
-            $otherserial = new QueryExpression($DB->quote('') . ' AS ' . $DB::quoteName('otherserial'));
+            $otherserial = new QueryExpression("''", 'otherserial');
             if ($item->isField('otherserial')) {
                 $otherserial = "$itemtable.otherserial AS otherserial";
             }
@@ -157,30 +155,31 @@ class PluginReservationCategory extends CommonDBTM
                         ],
                     ],
                 ],
-                'LEFT JOIN' =>  [
-                    $category_items_table  => [
-                        'ON'  => [
-                            'glpi_reservationitems' => 'id',
-                            $category_items_table => 'reservationitems_id',
-                        ],
-                    ],
-                    $categories_table => [
-                        'ON' => [
-                            $category_items_table => 'categories_id',
-                            $categories_table => 'id',
-                        ],
-                    ],
-                ],
                 'WHERE'        => [
                     "$itemtable.is_deleted" => 0,
-                ] + getEntitiesRestrictCriteria($itemtable, '', $_SESSION['glpiactiveentities'], $item->maybeRecursive()),
+                ] + getEntitiesRestrictCriteria($itemtable, '', Session::getActiveEntities(), $item->maybeRecursive()),
                 'ORDERBY'      => [
                     "$itemtable.entities_id",
                     "$itemtable.$itemname",
                 ],
             ];
+            $joins = [
+                $category_items_table  => [
+                    'ON'  => [
+                        'glpi_reservationitems' => 'id',
+                        $category_items_table => 'reservationitems_id',
+                    ],
+                ],
+                $categories_table => [
+                    'ON' => [
+                        $category_items_table => 'categories_id',
+                        $categories_table => 'id',
+                    ],
+                ],
+            ];
+            $where = [];
             if ($has_location) {
-                $criteria['LEFT JOIN']['glpi_locations'] = [
+                $joins['glpi_locations'] = [
                     'ON' => [
                         $itemtable => 'locations_id',
                         'glpi_locations' => 'id',
@@ -188,7 +187,7 @@ class PluginReservationCategory extends CommonDBTM
                 ];
             }
             if ($begin != '' && $end != '') {
-                $criteria['LEFT JOIN']['glpi_reservations'] = [
+                $joins['glpi_reservations'] = [
                     'ON'  => [
                         'glpi_reservationitems'  => 'id',
                         'glpi_reservations'  => 'reservationitems_id', [
@@ -201,36 +200,45 @@ class PluginReservationCategory extends CommonDBTM
                 ];
             }
             if ($filter_is_active) {
-                $criteria['WHERE'][] = ['glpi_reservationitems.is_active' => '1'];
+                $where[] = ['glpi_reservationitems.is_active' => '1'];
             }
             if ($available) {
-                $criteria['WHERE'][] = ['glpi_reservations.id' => null];
+                $where[] = ['glpi_reservations.id' => null];
             }
 
-            if (!empty($_POST["reservation_types"])) {
-                $tmp = explode('#', $_POST["reservation_types"]);
-                $criteria['WHERE'][] = ['glpi_reservationitems.itemtype' => $tmp[0]];
+            $selected_type = PluginReservationValue::toString($_POST["reservation_types"] ?? '');
+            if (!empty($selected_type)) {
+                $tmp = explode('#', $selected_type);
+                $where[] = ['glpi_reservationitems.itemtype' => $tmp[0]];
                 if (
                     isset($tmp[1]) && ($tmp[0] === Peripheral::class)
                     && ($itemtype === Peripheral::class)
                 ) {
-                    $criteria['LEFT JOIN']['glpi_peripheraltypes'] = [
+                    $joins['glpi_peripheraltypes'] = [
                         'ON' => [
                             'glpi_peripherals'      => 'peripheraltypes_id',
                             'glpi_peripheraltypes'  => 'id',
                         ],
                     ];
-                    $criteria['WHERE'][] = ["$itemtable.peripheraltypes_id" => $tmp[1]];
+                    $where[] = ["$itemtable.peripheraltypes_id" => $tmp[1]];
                 }
             }
 
-            if (!PluginReservationFilter::applyCriteria($criteria, $item, $itemtable, $optional['availability_filters'] ?? [])) {
+            $filter_criteria = PluginReservationFilter::getCriteria($item, $itemtable, $optional['availability_filters'] ?? []);
+            if ($filter_criteria === null) {
                 continue;
             }
 
-            $iterator = $DB->request($criteria);
-            foreach ($iterator as $row) {
-                $result[] = array_merge($row, ['itemtype' => $itemtype]);
+            $criteria['LEFT JOIN'] = $joins;
+            $criteria['WHERE'] = array_merge($criteria['WHERE'], $where, $filter_criteria);
+            foreach ($DB->request($criteria) as $row) {
+                $row = PluginReservationValue::toArray($row);
+                $result[] = PluginReservationReservation::getItemRow($row, $itemtype) + [
+                    'is_active' => PluginReservationValue::toInt($row['is_active'] ?? 0),
+                    'category_name' => PluginReservationValue::toNullableString($row['category_name'] ?? null),
+                    'category_id' => PluginReservationValue::toNullableInt($row['category_id'] ?? null),
+                    'items_priority' => PluginReservationValue::toNullableInt($row['items_priority'] ?? null),
+                ];
             }
         }
         return $result;
@@ -239,7 +247,9 @@ class PluginReservationCategory extends CommonDBTM
     /**
      * Sort the items of a category in the order chosen in the configuration
      *
-     * @param array $items items of a single category, from getReservationItems()
+     * @param array<CategoryItemRow> $items items of a single category, from getReservationItems()
+     *
+     * @return list<CategoryItemRow>
      */
     public static function sortItemsByPriority(array $items): array
     {
@@ -249,14 +259,15 @@ class PluginReservationCategory extends CommonDBTM
 
     /**
      * Apply config defined in $_POST
+     *
+     * @param array<mixed> $POST
      */
-    public function applyCategoriesConfig($POST)
+    public function applyCategoriesConfig(array $POST): void
     {
         $categories = [];
-        $items = [];
         foreach ($POST as $key => $val) {
-            if (preg_match('/^category_([a-zA-Z0-9]+)$/', $key, $match)) {
-                array_push($categories, $val);
+            if (preg_match('/^category_([a-zA-Z0-9]+)$/', (string) $key)) {
+                $categories[] = PluginReservationValue::toString($val);
             }
         }
 
@@ -265,11 +276,11 @@ class PluginReservationCategory extends CommonDBTM
 
     /**
      * update categories in database
-     * @param string[] $next_config [optiona] array of categories like ["cat1", "cat2" ]
+     * @param string[] $next_config [optional] array of categories like ["cat1", "cat2" ]
      */
-    private function updateCategories($next_config = [])
+    private function updateCategories(array $next_config = []): void
     {
-        $previous_config = $this->getCategoriesNames();
+        $previous_config = self::getCategoriesNames();
 
         foreach (array_diff($next_config, $previous_config) as $to_add) {
             // Toolbox::logInFile('reservations_plugin', "category to Add : ".json_encode($toAdd)."\n", $force = false);
@@ -286,13 +297,23 @@ class PluginReservationCategory extends CommonDBTM
      *
      * The form may have been loaded before another change: only the items that the user took out
      * of the category are removed from it, and items of other categories are left untouched.
+     *
+     * @param array<mixed> $POST
      */
-    public function applyCategoryItem($POST)
+    public function applyCategoryItem(array $POST): void
     {
         global $DB;
 
-        $items = json_decode($POST['categoryItems'] ?? '', true);
-        if (!is_array($items['selected'] ?? null) || !is_array($items['removed'] ?? null)) {
+        try {
+            $items = json_decode(PluginReservationValue::toString($POST['categoryItems'] ?? ''), true);
+        } catch (JsonException) {
+            $items = null;
+        }
+        if (
+            !is_array($items)
+            || !is_array($items['selected'] ?? null)
+            || !is_array($items['removed'] ?? null)
+        ) {
             Session::addMessageAfterRedirect(
                 __s('The form has not been received completely, nothing has been saved', 'reservation'),
                 false,
@@ -301,7 +322,7 @@ class PluginReservationCategory extends CommonDBTM
             return;
         }
 
-        if (!$this->getFromDBByCrit(['name' => $POST['configCategoryItems']])) {
+        if (!$this->getFromDBByCrit(['name' => PluginReservationValue::toString($POST['configCategoryItems'] ?? '')])) {
             Session::addMessageAfterRedirect(
                 __s('This category does not exist anymore, nothing has been saved', 'reservation'),
                 false,
@@ -310,7 +331,7 @@ class PluginReservationCategory extends CommonDBTM
             return;
         }
 
-        $removed_items = array_map('intval', $items['removed']);
+        $removed_items = array_map(PluginReservationValue::toInt(...), $items['removed']);
         if ($removed_items !== []) {
             $DB->delete(
                 PluginReservationCategory_Item::getTable(),
@@ -323,7 +344,7 @@ class PluginReservationCategory extends CommonDBTM
 
         $has_conflict = false;
         foreach (array_values($items['selected']) as $index => $reservationitems_id) {
-            if (!$this->assignItem((int) $reservationitems_id, $index + 1)) {
+            if (!$this->assignItem(PluginReservationValue::toInt($reservationitems_id), $index + 1)) {
                 $has_conflict = true;
             }
         }
@@ -362,7 +383,7 @@ class PluginReservationCategory extends CommonDBTM
             }
         }
 
-        $categories_id = $item->fields['categories_id'];
+        $categories_id = PluginReservationValue::toInt($item->fields['categories_id']);
         if ($categories_id != $this->getID()) {
             $category = new self();
             if ($category->getFromDB($categories_id) && $category->fields['name'] !== 'zzpluginnotcategorized') {

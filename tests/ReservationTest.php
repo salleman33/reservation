@@ -109,4 +109,21 @@ final class ReservationTest extends ReservationTestCase
         $this->assertSame($other_item, $reservation->fields['reservationitems_id']);
         $this->assertContains($item, $this->getAvailableIds('+1 day', '+2 days'));
     }
+
+    /**
+     * The installation registers the reservations made before the plugin
+     */
+    public function testInstallAddsTheMissingReservations(): void
+    {
+        global $DB;
+
+        $reservation = $this->createReservation($this->createReservableComputer('a'), '+1 day', '+2 days');
+        $other = $this->createReservation($this->createReservableComputer('b'), '+1 day', '+2 days');
+        $DB->delete('glpi_plugin_reservation_reservations', ['reservations_id' => $reservation->getID()]);
+
+        $this->assertTrue(plugin_reservation_install());
+
+        $this->assertSame($reservation->fields['end'], $this->getPluginData($reservation)['baselinedate'] ?? null);
+        $this->assertNotNull($this->getPluginData($other));
+    }
 }

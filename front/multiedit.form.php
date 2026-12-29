@@ -5,8 +5,6 @@ use Glpi\Exception\Http\NotFoundHttpException;
 // Reservation plugin includes
 include_once(__DIR__ . '/../inc/includes.php');
 
-global $CFG_GLPI;
-
 $plugin = new Plugin();
 if ($plugin->isActivated("reservation")) {
     $PluginReservationMultiEdit = new PluginReservationMultiEdit();
@@ -20,36 +18,37 @@ if ($plugin->isActivated("reservation")) {
         $access = [READ, CREATE, UPDATE, DELETE, PURGE];
     }
 
-    Session::checkRightsOr('reservation', $access);
+    Session::checkRightsOr(Reservation::$rightname, $access);
 
-    Html::header(PluginReservationMultiEdit::getTypeName(2), $_SERVER['PHP_SELF'], "plugins", "pluginreservationmenu", "reservation");
+    Html::header(PluginReservationMultiEdit::getTypeName(2), PluginReservationValue::toString($_SERVER['PHP_SELF'] ?? ''), "plugins", "pluginreservationmenu", "reservation");
 
     // Handle form submit : update
     if (isset($_POST["update"])) {
-        Toolbox::manageBeginAndEndPlanDates($_POST['resa']);
-        if (Session::haveRight("reservation", UPDATE) || (Session::getLoginUserID() == $_POST["users_id"])) {
-            $_POST['begin']   = $_POST['resa']["begin"];
-            $_POST['end']     = $_POST['resa']["end"];
+        $dates = PluginReservationValue::toArray($_POST['resa'] ?? []);
+        Toolbox::manageBeginAndEndPlanDates($dates);
+        if (Session::haveRight(Reservation::$rightname, UPDATE) || (Session::getLoginUserID() == $_POST["users_id"])) {
+            $PluginReservationMultiEdit->updateMultipleItems([
+                'begin' => $dates['begin'] ?? null,
+                'end' => $dates['end'] ?? null,
+            ] + $_POST);
 
-            $PluginReservationMultiEdit->updateMultipleItems($_POST);
-
-            Html::redirect($CFG_GLPI["root_doc"] . "/plugins/reservation/front/menu.php");
+            Html::redirect(PluginReservationMenu::getSearchURL());
         }
     }
 
     // Handle form submit : purge
     if (isset($_POST["purge"])) {
-        if (Session::haveRight("reservation", PURGE) || (Session::getLoginUserID() == $_POST["users_id"])) {
+        if (Session::haveRight(Reservation::$rightname, PURGE) || (Session::getLoginUserID() == $_POST["users_id"])) {
             $PluginReservationMultiEdit->purgeMultipleItems($_POST);
 
-            Html::redirect($CFG_GLPI["root_doc"] . "/plugins/reservation/front/menu.php");
+            Html::redirect(PluginReservationMenu::getSearchURL());
         }
     }
 
     // Show form
     if (isset($_GET["ids"]) && is_array($_GET["ids"]) && count($_GET["ids"]) >= 2) {
-        if (!$PluginReservationMultiEdit->showForm($_GET)) {
-            Html::redirect($CFG_GLPI["root_doc"] . "/plugins/reservation/front/menu.php");
+        if (!$PluginReservationMultiEdit->showFormForReservations($_GET["ids"])) {
+            Html::redirect(PluginReservationMenu::getSearchURL());
         }
     } else {
         Html::back();
@@ -58,9 +57,4 @@ if ($plugin->isActivated("reservation")) {
 } else {
     // GLPI does not load the templates of an inactive plugin
     throw new NotFoundHttpException();
-}
-
-function getAbsolutePath()
-{
-    return str_replace("plugins/reservation/front/multiedit.form.php", "", $_SERVER['SCRIPT_FILENAME']);
 }

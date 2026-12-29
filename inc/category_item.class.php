@@ -1,131 +1,84 @@
 <?php
 
-if (!defined('GLPI_ROOT')) {
-    die("Sorry. You can't access directly to this file");
-}
-
 include_once(__DIR__ . '/includes.php');
 
 class PluginReservationCategory_Item extends CommonDBChild
 {
     /**
-     * @param $nb  integer  for singular or plural
+     * @param int $nb for singular or plural
      **/
     public static function getTypeName($nb = 0)
     {
         return _n('CategoryItem', 'CategoriesItems', $nb, 'reservation');
     }
 
-    // /**
-    //  * Retrieve an item from the database for a specific item
-    //  *
-    //  * @param $category   category of the item
-    //  * @param $ID         ID of the item
-    //  *
-    //  * @return true if succeed else false
-    //  **/
-    // function getFromDBbyItem($category_id, $ID)
-    // {
-
-    //    return $this->getFromDBByCrit([
-    //       $this->getTable() . '.categories_id'  => $category_id,
-    //       $this->getTable() . '.reservationitems_id'  => $ID
-    //    ]);
-    // }
-
     /**
-     * @return array items for a category
+     * @return list<array{id: int}> items for a category
      */
-    public static function getReservationItemsForCategory($name = '')
+    public static function getReservationItemsForCategory(string $name = ''): array
     {
         global $DB;
 
-        $res = [];
-        $table = getTableForItemType(__CLASS__);
         $category = new PluginReservationCategory();
-        $category->getFromDBByCrit(['name' => $name]);
-        $category_id = $category->getId();
+        if (!$category->getFromDBByCrit(['name' => $name])) {
+            return [];
+        }
 
-        $query = "SELECT `glpi_reservationitems`.`id`
-              FROM `glpi_reservationitems`, `$table`
-              WHERE `glpi_reservationitems`.`id` = `$table`.reservationitems_id
-              AND `$table`.`categories_id` = $category_id";
+        $table = self::getTable();
+        $iterator = $DB->request([
+            'SELECT' => 'glpi_reservationitems.id',
+            'FROM' => 'glpi_reservationitems',
+            'INNER JOIN' => [
+                $table => [
+                    'ON' => [
+                        'glpi_reservationitems' => 'id',
+                        $table => 'reservationitems_id',
+                    ],
+                ],
+            ],
+            'WHERE' => ["$table.categories_id" => $category->getID()],
+        ]);
 
-        if ($result = $DB->doQuery($query)) {
-            if ($DB->numrows($result) > 0) {
-                while ($row = $DB->fetchAssoc($result)) {
-                    $res[] = $row;
-                }
-            }
+        $res = [];
+        foreach ($iterator as $row) {
+            $res[] = ['id' => PluginReservationValue::toInt(PluginReservationValue::toArray($row)['id'] ?? 0)];
         }
         return $res;
     }
 
     /**
      * Get the category id of a reservationitem
-     * @param $id integer the reservationitem id
-     * @return int the category id
+     * @param int $item_id the reservationitem id
+     * @return int|null the category id, null if the item has no category
      */
-    public static function getCategoryId($item_id)
+    public static function getCategoryId(int $item_id): ?int
     {
-        global $DB;
-        $cat_id = '';
-
-        $query = "SELECT `glpi_plugin_reservation_categories_items`.`categories_id`
-               FROM `glpi_plugin_reservation_categories_items`
-               WHERE `reservationitems_id` = $item_id
-               ";
-        if ($result = $DB->doQuery($query)) {
-            if ($DB->numrows($result) == 1) {
-                $cat_id = $DB->result($result, 0, "categories_id");
-            }
+        $category_item = new self();
+        if (!$category_item->getFromDBByCrit(['reservationitems_id' => $item_id])) {
+            return null;
         }
-
-        return $cat_id;
+        return PluginReservationValue::toInt($category_item->fields['categories_id']);
     }
 
     /**
      * Get the itemtype of the reservationitem
-     * @param $id integer the reservationitem id
+     * @param int $id the reservationitem id
      */
-    public static function getItemTypeFromId($id)
+    public static function getItemTypeFromId(int $id): string
     {
-        global $DB;
-        $itemtype = '';
-
-        $query = "SELECT `glpi_reservationitems`.`itemtype`
-                FROM `glpi_reservationitems`
-                WHERE `id` = $id
-                ";
-        if ($result = $DB->doQuery($query)) {
-            if ($DB->numrows($result) == 1) {
-                $itemtype = $DB->result($result, 0, "itemtype");
-            }
-        }
-
-        return $itemtype;
+        $item = new ReservationItem();
+        return $item->getFromDB($id) ? PluginReservationValue::toString($item->fields['itemtype']) : '';
     }
 
     /**
      * Get the items_id of the reservationitem
-     * @param $id integer the reservationitem id
+     * @param int $id the reservationitem id
+     * @return int|null null if the reservationitem does not exist
      */
-    public static function getItemIdFromId($id)
+    public static function getItemIdFromId(int $id): ?int
     {
-        global $DB;
-        $items_id = '';
-
-        $query = "SELECT `glpi_reservationitems`.`items_id`
-                FROM `glpi_reservationitems`
-                WHERE `id` = $id
-                ";
-        if ($result = $DB->doQuery($query)) {
-            if ($DB->numrows($result) == 1) {
-                $items_id = $DB->result($result, 0, "items_id");
-            }
-        }
-
-        return $items_id;
+        $item = new ReservationItem();
+        return $item->getFromDB($id) ? PluginReservationValue::toInt($item->fields['items_id']) : null;
     }
 
     /**
@@ -133,46 +86,22 @@ class PluginReservationCategory_Item extends CommonDBChild
      * @param int $id the reservationitem id
      * @return string name of the reservation item
      */
-    public static function getItemNameFromId($id)
+    public static function getItemNameFromId(int $id): string
     {
-        global $DB;
-        $name = '';
-        $itemtype = '';
-        $items_id = '';
-
-        $query = "SELECT `glpi_reservationitems`.`itemtype`,
-                        `glpi_reservationitems`.`items_id`
-               FROM `glpi_reservationitems`
-               WHERE `id` = $id
-               ";
-        if ($result = $DB->doQuery($query)) {
-            if ($DB->numrows($result) == 1) {
-                $itemtype = $DB->result($result, 0, "itemtype");
-                $items_id = $DB->result($result, 0, "items_id");
-            }
+        $item = getItemForItemtype(self::getItemTypeFromId($id));
+        if (!($item instanceof CommonDBTM) || !$item->getFromDB(self::getItemIdFromId($id) ?? 0)) {
+            return '';
         }
-
-        $itemtable = getTableForItemType($itemtype);
-        $query = "SELECT `$itemtable`.`name`
-               FROM `$itemtable`
-               WHERE `id` = $items_id
-               ";
-        if ($result = $DB->doQuery($query)) {
-            if ($DB->numrows($result) == 1) {
-                $name = $DB->result($result, 0, "name");
-            }
-        }
-        return $name;
+        return PluginReservationValue::toString($item->fields['name'] ?? '');
     }
 
     /**
      * Get the comment of the reservationitem
-     * @param $id integer the reservationitem id
+     * @param int $id the reservationitem id
      */
-    public static function getItemCommentFromId($id)
+    public static function getItemCommentFromId(int $id): string
     {
         $item = new ReservationItem();
-        $item->getFromDB($id);
-        return $item->fields['comment'];
+        return $item->getFromDB($id) ? PluginReservationValue::toString($item->fields['comment']) : '';
     }
 }
