@@ -74,10 +74,10 @@
     <li class="list-group-item d-flex align-items-center gap-2 py-2" data-category="{{ category }}">
         <span class="category-name me-auto text-break">{{ category }}</span>
         <input type="hidden" name="{{ category is empty ? '' : 'category_' ~ category }}" value="{{ category }}">
-        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="configCategory(this)">
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-reservation-action="configCategory">
             <i class="ti ti-settings me-1" aria-hidden="true"></i>{{ _x('button', 'Configure', 'reservation') }}
         </button>
-        <button type="button" class="btn btn-sm btn-icon btn-ghost-danger" onclick="deleteCategory(this)" title="{{ _x('button', 'Delete') }}" aria-label="{{ _x('button', 'Delete') }}">
+        <button type="button" class="btn btn-sm btn-icon btn-ghost-danger" data-reservation-action="deleteCategory" title="{{ _x('button', 'Delete') }}" aria-label="{{ _x('button', 'Delete') }}">
             <i class="ti ti-trash" aria-hidden="true"></i>
         </button>
     </li>

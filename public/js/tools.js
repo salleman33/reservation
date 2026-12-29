@@ -29,6 +29,38 @@ $(document).on('submit', '#formPluginReservationConfigs', function () {
    field.value = JSON.stringify({selected, removed});
 });
 
+/*
+ * Inline event handlers (onclick="...") are blocked by the Content-Security-Policy of GLPI.
+ * The templates name the action in data-reservation-action, and its parameters in other data attributes.
+ */
+const reservationActions = {
+   toggleItemForm: (element) => afficher_cacher(element.dataset.reservationTarget),
+   makeAChange: (element) => makeAChange(element.dataset.reservationUrl),
+   checkin: (element) => checkin(element.dataset.reservationId),
+   checkout: (element) => checkout(element.dataset.reservationId),
+   mailuser: (element) => mailuser(element.dataset.reservationId),
+   createCategory: () => createCategory(),
+   configCategory: (element) => configCategory(element),
+   deleteCategory: (element) => deleteCategory(element),
+   addItemToCategory: () => addItemToCategory(),
+   removeItemFromCategory: () => removeItemFromCategory(),
+   upItemInCategory: () => upItemInCategory(),
+   downItemInCategory: () => downItemInCategory(),
+};
+
+// Delegated on the document, because the tabs and the new categories are added after the page is loaded
+$(document).on('click', '[data-reservation-action]', function (event) {
+   // do not follow the "#" links
+   event.preventDefault();
+   reservationActions[this.dataset.reservationAction](this);
+});
+
+$(document).on('change', '.allowMultipleEditCheckbox', function () {
+   onClickAllowMultipleEditCheckbox(this);
+});
+
+$(document).on('keydown', '#newCategoryTitle', createCategoryEnter);
+
 function createCategoryEnter(event) {
    if (event.key === 'Enter') {
       // do not submit the form

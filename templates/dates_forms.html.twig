@@ -2,23 +2,6 @@
  # Inspiré de templates/pages/tools/find_available_reservation.html.twig
  #}
 
-{% set params = {
-    target: 'PluginReservationMenu'|itemtype_search_path,
-    canedit: true,
-    candel: false,
-    addbuttons: {
-        submit: {
-            text: _x('button', 'Search'),
-            btn_class: 'btn-primary'
-        },
-        cancel: {
-            type: 'button',
-            text: _x('button', 'Cancel'),
-            btn_class: 'btn-outline-secondary',
-            onclick: "$('#viewresasearch').toggleClass('d-none');$('#makesearch').toggleClass('d-none')"
-        }
-    }
-} %}
 {% import 'components/form/fields_macros.html.twig' as fields %}
 {% import 'components/form/basic_inputs_macros.html.twig' as inputs %}
 

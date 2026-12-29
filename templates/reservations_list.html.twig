@@ -13,7 +13,7 @@
 
 {% macro item_form(id, prefix, label, icon, select_name, hidden_name, submit_name, submit_label, form_url, items) %}
     <div>
-        <button type="button" class="btn btn-sm btn-outline-secondary w-100 text-nowrap" id="bouton_{{ prefix }}{{ id }}" onclick="afficher_cacher('{{ prefix }}{{ id }}');">
+        <button type="button" class="btn btn-sm btn-outline-secondary w-100 text-nowrap" id="bouton_{{ prefix }}{{ id }}" data-reservation-action="toggleItemForm" data-reservation-target="{{ prefix }}{{ id }}">
             <i class="ti {{ icon }} me-1"></i>{{ label }}
         </button>
         <div id="{{ prefix }}{{ id }}" style="display:none;">
@@ -29,7 +29,7 @@
                     <button type="submit" class="btn btn-sm btn-primary" name="{{ submit_name }}" value="{{ submit_label }}">
                         <i class="ti {{ icon }} me-1"></i>{{ submit_label }}
                     </button>
-                    <button type="button" class="btn btn-sm btn-ghost-secondary" onclick="afficher_cacher('{{ prefix }}{{ id }}');">{{ _x('button', 'Cancel') }}</button>
+                    <button type="button" class="btn btn-sm btn-ghost-secondary" data-reservation-action="toggleItemForm" data-reservation-target="{{ prefix }}{{ id }}">{{ _x('button', 'Cancel') }}</button>
                 </div>
             </form>
         </div>
@@ -38,13 +38,13 @@
 
 {% macro edit_link(url) %}
     <ul style="list-style: none;">
-        <li><a class="bouton" title="{{ __('Edit') }}" onclick="makeAChange('{{ url|e('js') }}');" href="javascript:void(0);">{{ _x('button', 'Edit') }}</a></li>
+        <li><a class="bouton" title="{{ __('Edit') }}" data-reservation-action="makeAChange" data-reservation-url="{{ url }}" href="#">{{ _x('button', 'Edit') }}</a></li>
     </ul>
 {% endmacro %}
 
 {% macro image_button(action, id, title, image) %}
     <center>
-        <a class="bouton" href="javascript:void(0);" onclick="{{ action }}({{ id }})"><img title="{{ title }}" alt="" src="../pics/{{ image }}"></a>
+        <a class="bouton" href="#" data-reservation-action="{{ action }}" data-reservation-id="{{ id }}"><img title="{{ title }}" alt="" src="../pics/{{ image }}"></a>
     </center>
 {% endmacro %}
 
@@ -74,7 +74,7 @@
                 {# Multi edit enabled by default #}
                 <th colspan="{{ action_columns }}">
                     {{ __('Action') }}
-                    (<label><input class="allowMultipleEditCheckbox" type="checkbox" onclick="onClickAllowMultipleEditCheckbox(this);" checked> {{ __('Allow multiple edit', 'reservation') }}</label>)
+                    (<label><input class="allowMultipleEditCheckbox" type="checkbox" checked> {{ __('Allow multiple edit', 'reservation') }}</label>)
                 </th>
             </tr>
         </thead>
@@ -148,7 +148,7 @@
                             {# edit #}
                             {% if reservation.first_of_period and reservation.period_size > 1 %}
                                 <td class="showIfMultiEditEnabled" rowspan="{{ reservation.period_size }}">
-                                    <a class="bouton" title="{{ __('Edit multiple', 'reservation') }}" onclick="makeAChange('{{ reservation.multiedit_url|e('js') }}');" href="javascript:void(0);">{{ __('Edit multiple', 'reservation') }}</a>
+                                    <a class="bouton" title="{{ __('Edit multiple', 'reservation') }}" data-reservation-action="makeAChange" data-reservation-url="{{ reservation.multiedit_url }}" href="#">{{ __('Edit multiple', 'reservation') }}</a>
                                 </td>
                             {% endif %}
                             {% if reservation.first_of_period and reservation.period_size == 1 %}
@@ -167,7 +167,7 @@
                                 <ul style="list-style: none;">
                                     {% if reservation.can_mail %}
                                         <li id="mailed{{ reservation.id }}">
-                                            <a class="bouton" href="javascript:void(0);" onclick="mailuser({{ reservation.id }})" title="{{ _x('tooltip', 'Send an e-mail for the late reservation', 'reservation') }}">{{ _x('button', 'Send an e-mail', 'reservation') }}</a>
+                                            <a class="bouton" href="#" data-reservation-action="mailuser" data-reservation-id="{{ reservation.id }}" title="{{ _x('tooltip', 'Send an e-mail for the late reservation', 'reservation') }}">{{ _x('button', 'Send an e-mail', 'reservation') }}</a>
                                         </li>
                                         {% if reservation.mailing_date is not null %}
                                             <li>{{ __('Last e-mail sent on', 'reservation') }}</li>

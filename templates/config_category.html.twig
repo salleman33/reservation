@@ -15,7 +15,7 @@
     </select>
 {% endmacro %}
 {% macro move_button(action, icon, label) %}
-    <button type="button" class="btn btn-icon btn-outline-secondary" onclick="{{ action }}()" title="{{ label }}" aria-label="{{ label }}">
+    <button type="button" class="btn btn-icon btn-outline-secondary" data-reservation-action="{{ action }}" title="{{ label }}" aria-label="{{ label }}">
         <i class="{{ icon }}" aria-hidden="true"></i>
     </button>
 {% endmacro %}
