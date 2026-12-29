@@ -1,0 +1,185 @@
+{#
+ # Liste des réservations, regroupées par utilisateur.
+ #
+ # include_future   : bool, change le titre du tableau
+ # mode_auto        : bool, envoi automatique des e-mails (masque la colonne d'envoi manuel)
+ # checkin_enabled  : bool, affiche la colonne de checkin
+ # form_url         : cible des formulaires d'ajout / remplacement
+ # users            : liste de {name, reservations}, voir PluginReservationMenu::getReservationRow()
+ #}
+{% set action_columns = mode_auto ? 2 : 3 %}
+{% set columns = 8 + action_columns + (checkin_enabled ? 1 : 0) %}
+{% set row_colors = {late: 'red', future: 'lightgrey'} %}
+
+{% macro item_form(id, prefix, label, icon, select_name, hidden_name, submit_name, submit_label, form_url, items) %}
+    <div>
+        <button type="button" class="btn btn-sm btn-outline-secondary w-100 text-nowrap" id="bouton_{{ prefix }}{{ id }}" onclick="afficher_cacher('{{ prefix }}{{ id }}');">
+            <i class="ti {{ icon }} me-1"></i>{{ label }}
+        </button>
+        <div id="{{ prefix }}{{ id }}" style="display:none;">
+            <form method="post" name="form" action="{{ form_url }}" class="border rounded p-2 text-start">
+                <label class="form-label mb-1" for="select_{{ prefix }}{{ id }}">{{ label }}</label>
+                <select class="form-select form-select-sm mb-2" id="select_{{ prefix }}{{ id }}" name="{{ select_name }}">
+                    {% for item in items %}
+                        <option value="{{ item.id }}">{{ item.label }}</option>
+                    {% endfor %}
+                </select>
+                <input type="hidden" name="{{ hidden_name }}" value="{{ id }}">
+                <div class="d-flex gap-1">
+                    <button type="submit" class="btn btn-sm btn-primary" name="{{ submit_name }}" value="{{ submit_label }}">
+                        <i class="ti {{ icon }} me-1"></i>{{ submit_label }}
+                    </button>
+                    <button type="button" class="btn btn-sm btn-ghost-secondary" onclick="afficher_cacher('{{ prefix }}{{ id }}');">{{ _x('button', 'Cancel') }}</button>
+                </div>
+            </form>
+        </div>
+    </div>
+{% endmacro %}
+
+{% macro edit_link(url) %}
+    <ul style="list-style: none;">
+        <li><a class="bouton" title="{{ __('Edit') }}" onclick="makeAChange('{{ url|e('js') }}');" href="javascript:void(0);">{{ _x('button', 'Edit') }}</a></li>
+    </ul>
+{% endmacro %}
+
+{% macro image_button(action, id, title, image) %}
+    <center>
+        <a class="bouton" href="javascript:void(0);" onclick="{{ action }}({{ id }})"><img title="{{ title }}" alt="" src="../pics/{{ image }}"></a>
+    </center>
+{% endmacro %}
+
+<div class="center">
+    <table class="tab_cadre">
+        <thead>
+            <tr>
+                <th colspan="{{ columns }}">
+                    {% if include_future %}
+                        {{ __('Current and future reservations', 'reservation') }}
+                    {% else %}
+                        {{ __('Reservations in the selected timeline', 'reservation') }}
+                    {% endif %}
+                </th>
+            </tr>
+            <tr class="tab_bg_2">
+                <th>{{ __('User') }}</th>
+                <th colspan="2">{{ __('Item') }}</th>
+                <th>{{ __('Begin') }}</th>
+                <th>{{ __('End') }}</th>
+                <th>{{ __('Comment') }}</th>
+                <th>{{ __('Moves', 'reservation') }}</th>
+                {% if checkin_enabled %}
+                    <th>{{ __('Checkin', 'reservation') }}</th>
+                {% endif %}
+                <th>{{ __('Checkout', 'reservation') }}</th>
+                {# Multi edit enabled by default #}
+                <th colspan="{{ action_columns }}">
+                    {{ __('Action') }}
+                    (<label><input class="allowMultipleEditCheckbox" type="checkbox" onclick="onClickAllowMultipleEditCheckbox(this);" checked> {{ __('Allow multiple edit', 'reservation') }}</label>)
+                </th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for user in users %}
+                <tr class="tab_bg_2">
+                    <td colspan="100%" bgcolor="lightgrey" style="padding:1px;"></td>
+                </tr>
+                {% for reservation in user.reservations %}
+                    {% set color = row_colors[reservation.state] ?? null %}
+                    {% set bgcolor %}{% if color %} bgcolor="{{ color }}"{% endif %}{% endset %}
+                    <tr class="tab_bg_2">
+                        {% if loop.first %}
+                            <td rowspan="{{ user.reservations|length }}">{{ user.name }}</td>
+                        {% endif %}
+
+                        {# item #}
+                        <td{{ bgcolor }}><a href="{{ reservation.item_url }}">{{ reservation.item_name }}</a></td>
+                        <td{{ bgcolor }}>{% include '@reservation/item_tooltip.html.twig' with {tooltip: reservation.tooltip} only %}</td>
+
+                        {# dates, comment and moves: one cell for consecutive reservations on the same period #}
+                        {% if reservation.first_of_period %}
+                            <td rowspan="{{ reservation.period_size }}"{{ bgcolor }}>{{ reservation.begin }}</td>
+                            <td rowspan="{{ reservation.period_size }}"{{ bgcolor }}>{{ reservation.end }}</td>
+                            <td rowspan="{{ reservation.period_size }}"{{ bgcolor }}>{{ reservation.comment }}</td>
+                            <td rowspan="{{ reservation.period_size }}">
+                                <center>
+                                    {% if reservation.is_leaving %}
+                                        <img title="" alt="" src="../pics/up-icon.png">
+                                    {% endif %}
+                                    {% if reservation.is_returning %}
+                                        <img title="" alt="" src="../pics/down-icon.png">
+                                    {% endif %}
+                                </center>
+                            </td>
+                        {% endif %}
+
+                        {# checkin button or date #}
+                        {% if checkin_enabled %}
+                            {% if reservation.checkin_date is not null %}
+                                <td>{{ reservation.checkin_date }}</td>
+                            {% else %}
+                                <td id="checkin{{ reservation.id }}">
+                                    {% if reservation.can_edit %}
+                                        {{ _self.image_button('checkin', reservation.id, _x('tooltip', 'Set As Gone', 'reservation'), 'redbutton.png') }}
+                                    {% endif %}
+                                </td>
+                            {% endif %}
+                        {% endif %}
+
+                        {# checkout button or date #}
+                        {% if reservation.checkout_date is not null %}
+                            <td>{{ reservation.checkout_date }}</td>
+                        {% else %}
+                            <td id="checkout{{ reservation.id }}">
+                                {% if reservation.can_edit %}
+                                    {{ _self.image_button('checkout', reservation.id, _x('tooltip', 'Set As Returned', 'reservation'), 'greenbutton.png') }}
+                                {% endif %}
+                            </td>
+                        {% endif %}
+
+                        {% if reservation.can_edit %}
+                            {# add or replace an item #}
+                            <td>
+                                <div class="d-flex flex-column gap-1">
+                                    {{ _self.item_form(reservation.id, 'add', _x('button', 'Add an item'), 'ti-plus', 'add_item', 'add_item_to_reservation', 'add', _x('button', 'Add'), form_url, reservation.available_items) }}
+                                    {{ _self.item_form(reservation.id, 'replace', _x('button', 'Replace an item', 'reservation'), 'ti-replace', 'switch_item', 'switch_item_to_reservation', 'submit', _x('button', 'Replace'), form_url, reservation.available_items) }}
+                                </div>
+                            </td>
+
+                            {# edit #}
+                            {% if reservation.first_of_period and reservation.period_size > 1 %}
+                                <td class="showIfMultiEditEnabled" rowspan="{{ reservation.period_size }}">
+                                    <a class="bouton" title="{{ __('Edit multiple', 'reservation') }}" onclick="makeAChange('{{ reservation.multiedit_url|e('js') }}');" href="javascript:void(0);">{{ __('Edit multiple', 'reservation') }}</a>
+                                </td>
+                            {% endif %}
+                            {% if reservation.first_of_period and reservation.period_size == 1 %}
+                                <td>{{ _self.edit_link(reservation.edit_url) }}</td>
+                            {% else %}
+                                <td class="hideIfMultiEditEnabled" style="display: none;">{{ _self.edit_link(reservation.edit_url) }}</td>
+                            {% endif %}
+                        {% else %}
+                            <td></td>
+                            <td></td>
+                        {% endif %}
+
+                        {# manual e-mail for late reservations #}
+                        {% if not mode_auto %}
+                            <td>
+                                <ul style="list-style: none;">
+                                    {% if reservation.can_mail %}
+                                        <li id="mailed{{ reservation.id }}">
+                                            <a class="bouton" href="javascript:void(0);" onclick="mailuser({{ reservation.id }})" title="{{ _x('tooltip', 'Send an e-mail for the late reservation', 'reservation') }}">{{ _x('button', 'Send an e-mail', 'reservation') }}</a>
+                                        </li>
+                                        {% if reservation.mailing_date is not null %}
+                                            <li>{{ __('Last e-mail sent on', 'reservation') }}</li>
+                                            <li>{{ reservation.mailing_date }}</li>
+                                        {% endif %}
+                                    {% endif %}
+                                </ul>
+                            </td>
+                        {% endif %}
+                    </tr>
+                {% endfor %}
+            {% endfor %}
+        </tbody>
+    </table>
+</div>

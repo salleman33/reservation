@@ -1,65 +1,57 @@
 <?php
 
-use Glpi\RichText\RichText;
-use Glpi\DBAL\QueryExpression;
+use Glpi\Application\View\TemplateRenderer;
 
 if (!defined('GLPI_ROOT')) {
     die("Sorry. You can't access directly to this file");
 }
 
-function getToolTipforItem($item)
+/**
+ * Get the data displayed in the tooltip of an item, see item_tooltip.html.twig
+ *
+ * @return array{comment: string, fields: list<array{label: string, value: string}>}|null null if there is no tooltip to show
+ */
+function getToolTipforItem($item): ?array
 {
     $config = new PluginReservationConfig();
 
-    $show_toolTip = $config->getConfigurationValue("tooltip");
-    if (!$show_toolTip) {
-        return;
+    if (!$config->getConfigurationValue("tooltip")) {
+        return null;
     }
 
     if (!($item instanceof CommonDBTM) || (int) ($item->fields['id'] ?? 0) <= 0 || !$item->can($item->getID(), READ)) {
-        return;
+        return null;
     }
 
-    $show_comment = $config->getConfigurationValue("comment");
+    $comment = '';
+    if ($config->getConfigurationValue("comment")) {
+        $comment = (string) ($item->fields["comment"] ?? '');
+    }
 
-    $show_location = $config->getConfigurationValue("location");
-    $show_serial = $config->getConfigurationValue("serial");
-    $show_inventory = $config->getConfigurationValue("inventory");
-    $show_group = $config->getConfigurationValue("group");
-    $show_man_model = $config->getConfigurationValue("man_model");
-    $show_status = $config->getConfigurationValue("status");
-    $toolTip = "";
-    if ($show_comment && array_key_exists("comment", $item->fields)) {
-        $toolTip .= $item->fields["comment"];
+    $fields = [];
+    if ($config->getConfigurationValue("location") && array_key_exists("locations_id", $item->fields)) {
+        $fields[] = ['label' => __('Location'), 'value' => getLocationFromItem($item)];
     }
-    if ($show_location && array_key_exists("locations_id", $item->fields)) {
-        $location = getLocationFromItem($item);
-        $toolTip .= "<br><b>" . __('Location') . " : </b>" . $location;
+    if ($config->getConfigurationValue("group") && !empty($item->fields['groups_id'])) {
+        $fields[] = ['label' => __('Group'), 'value' => getGroupFromItem($item)];
     }
-    if ($show_group && !empty($item->fields['groups_id'])) {
-        $group_name = getGroupFromItem($item);
-        $toolTip .= "<br><b>" . __('Group') . " : </b>" . $group_name;
+    if ($config->getConfigurationValue("inventory") && array_key_exists("otherserial", $item->fields)) {
+        $fields[] = ['label' => __('Inventory number'), 'value' => $item->fields["otherserial"]];
     }
-    if ($show_inventory && array_key_exists("otherserial", $item->fields)) {
-        $toolTip .= "<br><b>" . __('Inventory number') . " : </b>" . $item->fields["otherserial"];
+    if ($config->getConfigurationValue("serial") && array_key_exists("serial", $item->fields)) {
+        $fields[] = ['label' => __('Serial number'), 'value' => $item->fields["serial"]];
     }
-    if ($show_serial && array_key_exists("serial", $item->fields)) {
-        $toolTip .= "<br><b>" . __('Serial number') . " : </b>" . $item->fields["serial"];
+    if ($config->getConfigurationValue("man_model")) {
+        $fields[] = [
+            'label' => __('Manufacturer') . " & " . __('Model'),
+            'value' => getManufacturerFromItem($item) . " | " . getModelFromItem($item),
+        ];
     }
-    if ($show_man_model) {
-        $typemodel = getModelFromItem($item);
-        $manufacturer = getManufacturerFromItem($item);
-        $toolTip .= "<br><b>" . __('Manufacturer') . " & " . __('Model') . " : </b>" . $manufacturer . " | " . $typemodel;
+    if ($config->getConfigurationValue("status") && $item->isField("states_id")) {
+        $fields[] = ['label' => __('Status'), 'value' => getStatusFromItem($item)];
     }
-    if ($show_status && $item->isField("states_id")) {
-        $status = getStatusFromItem($item);
-        $toolTip .= "<br><b>" . __('Status') . " : </b>" . $status;
-    }
-    $res = Html::showToolTip(
-        RichText::getEnhancedHtml($toolTip),
-        ['display' => true]
-    );
-    return $res;
+
+    return ['comment' => $comment, 'fields' => $fields];
 }
 
 function getGroupFromItem($item)
@@ -69,7 +61,7 @@ function getGroupFromItem($item)
     foreach ($group_ids as $group_id) {
         $group_name = Dropdown::getDropdownName('glpi_groups', $group_id);
         if ($group_name !== '') {
-            $group_names[] = htmlescape($group_name);
+            $group_names[] = $group_name;
         }
     }
     return implode(', ', $group_names);
@@ -348,57 +340,23 @@ class PluginReservationMenu extends CommonGLPI
     }
 
     /**
+     * Format a date and time with the format chosen by the user
+     */
+    private static function formatDateTime(string $date, string $time_format = 'H:i'): string
+    {
+        return date(self::getDateFormat() . ' ' . $time_format, strtotime($date));
+    }
+
+    /**
      *
      */
     private static function displayTabReservations($begin, $end, $listResaByUser, $includeFuture)
     {
-        global $DB;
-
-        $user_id = $_SESSION['glpiID'];
-        $ReservationsByUser = self::filterEntitiesItems($listResaByUser);
-
-        $showentity = Session::isMultiEntitiesMode();
         $config = new PluginReservationConfig();
-        $mode_auto = $config->getConfigurationValue("mode_auto");
-        $checkin_enable = $config->getConfigurationValue("checkin", 0);
         $only_ckeckin_own = $config->getConfigurationValue("only_ckeckin_own", 1);
 
-        echo "<div class='center'>";
-        echo "<table class='tab_cadre'>";
-        echo "<thead>";
-        $colums = 11;
-        $colums_action = 3;
-        if ($mode_auto) {
-            $colums--;
-            $colums_action--;
-        }
-        if ($checkin_enable) {
-            $colums++;
-        }
-
-        if ($includeFuture) {
-            echo "<tr><th colspan='" . $colums . "'>" . __('Current and future reservations', 'reservation') . "</th></tr>\n";
-        } else {
-            echo "<tr><th colspan='" . $colums . "'>" . __('Reservations in the selected timeline', 'reservation') . "</th></tr>\n";
-        }
-        echo "<tr class='tab_bg_2'>";
-        echo "<th>" . __('User') . "</a></th>";
-        echo "<th colspan='2'>" . __('Item') . "</a></th>";
-        echo "<th>" . __('Begin') . "</a></th>";
-        echo "<th>" . __('End') . "</a></th>";
-        echo "<th>" . __('Comment') . "</a></th>";
-        echo "<th>" . __('Moves', 'reservation') . "</a></th>";
-        if ($checkin_enable) {
-            echo "<th>" . __('Checkin', 'reservation') . "</th>";
-        }
-        echo "<th>" . __('Checkout', 'reservation') . "</th>";
-        // Multi edit enabled by default
-        echo "<th colspan='" . $colums_action . "'>" . __('Action') . " (<label><input class='allowMultipleEditCheckbox' type='checkbox' onclick='onClickAllowMultipleEditCheckbox(this);' checked /> " . __('Allow multiple edit', 'reservation') . "</label>)</th>";
-
-        echo "</tr></thead>";
-        echo "<tbody>";
-
-        foreach ($ReservationsByUser as $reservation_user => $reservations_user_list) {
+        $users = [];
+        foreach (self::filterEntitiesItems($listResaByUser) as $reservation_user => $reservations_user_list) {
             usort($reservations_user_list, function ($a, $b) {
                 return strnatcmp($a['begin'], $b['begin']);
             });
@@ -406,243 +364,121 @@ class PluginReservationMenu extends CommonGLPI
             $user->getFromDB($reservation_user);
             $reservation_user_id = $user->fields["id"];
 
-            $can_be_edited = (!$only_ckeckin_own || $user_id == $reservation_user_id) || Session::haveRight("reservation", DELETE);
+            $can_edit = !$only_ckeckin_own
+                || $_SESSION['glpiID'] == $reservation_user_id
+                || Session::haveRight("reservation", DELETE);
 
-            echo "<tr class='tab_bg_2'>";
-            echo "<td colspan='100%' bgcolor='lightgrey' style='padding:1px;'/>";
-            echo "</tr>";
-
-            echo "<tr class='tab_bg_2'>";
-            // user name
-            $formatName = formatUserName($reservation_user_id, $user->fields["name"], $user->fields["realname"], $user->fields["firstname"]);
-            echo "<td rowspan=" . count($reservations_user_list) . ">" . htmlescape($formatName) . "</td>";
-
-            $count = 0;
-            $rowspan_end = 1;
-            $rowspan_end_bis = 1;
-            $multiEditParams = [];
-            foreach ($reservations_user_list as $reservation_user_info) {
-                $count++;
-
-                $reservation = new Reservation();
-                $reservation->getFromDB($reservation_user_info['reservations_id']);
-                $reservationitems = $reservation->getConnexityItem('reservationitem', 'reservationitems_id');
-                $item = $reservationitems->getConnexityItem($reservationitems->fields['itemtype'], 'items_id');
-
-                $color = "";
-                if ($reservation_user_info["begin"] > $end) {
-                    $color = "bgcolor=\"lightgrey\"";
-                }
-                if ($reservation_user_info['baselinedate'] < $end && $reservation_user_info['baselinedate'] < date("Y-m-d H:i:s", time()) && $reservation_user_info['effectivedate'] == null) {
-                    $color = "bgcolor=\"red\"";
-                }
-
-                // item
-                echo "<td $color>";
-                echo Html::link($item->fields['name'], $item->getFormURLWithID($item->fields['id']));
-                echo "</td>";
-                echo "<td $color>";
-                getToolTipforItem($item);
-                echo "</td>";
-
-                $rowspan_line = 1;
-                if ($count == $rowspan_end) {
-                    $i = $count;
-                    while ($i < count($reservations_user_list)) {
-                        if (
-                            $reservations_user_list[$i]['begin'] == $reservation_user_info['begin']
-                            && $reservations_user_list[$i]['end'] == $reservation_user_info['end']
-                        ) {
-                            $rowspan_line++;
-                        } else {
-                            break;
-                        }
-                        $i++;
-                    }
-                    if ($rowspan_line > 1) {
-                        $rowspan_end = $count + $rowspan_line;
-                    } else {
-                        $rowspan_end++;
-                    }
-
-                    // date begin
-                    echo "<td rowspan=" . $rowspan_line . " $color>" . date(self::getDateFormat() . " H:i", strtotime($reservation->fields['begin'])) . "</td>";
-                    // date end
-                    echo "<td rowspan=" . $rowspan_line . " $color>" . date(self::getDateFormat() . " H:i", strtotime($reservation_user_info['baselinedate'])) . "</td>";
-
-                    // comment
-                    echo "<td rowspan=" . $rowspan_line . " $color>" . htmlescape($reservation->fields['comment']) . "</td>";
-
-                    // moves
-                    echo "<td rowspan=" . $rowspan_line . " ><center>";
-                    if (date("Y-m-d", strtotime($reservation->fields['begin'])) == date("Y-m-d", strtotime($begin))) {
-                        echo "<img title=\"\" alt=\"\" src=\"../pics/up-icon.png\"></img>";
-                    }
-                    if (date("Y-m-d", strtotime($reservation_user_info['baselinedate'])) == date("Y-m-d", strtotime($end))) {
-                        echo "<img title=\"\" alt=\"\" src=\"../pics/down-icon.png\"></img>";
-                    }
-                    echo "</center></td>";
-                }
-
-                // checkin buttons or date checkin
-                if ($checkin_enable) {
-                    if ($reservation_user_info['checkindate'] != null) {
-                        echo "<td>" . date(self::getDateFormat() . " H:i", strtotime($reservation_user_info['checkindate'])) . "</td>";
-                    } else {
-                        if ($can_be_edited) {
-                            echo '<td id="checkin' . $reservation_user_info['reservations_id'] . '">';
-                            echo '<center>';
-                            echo '<a class="bouton" href="javascript:void(0);" onclick="checkin(' . $reservation_user_info['reservations_id'] . ')">';
-                            echo '<img title="' . _sx('tooltip', 'Set As Gone', "reservation") . '" alt="" src="../pics/redbutton.png"></img>';
-                            echo '</a></center></td>';
-                        } else {
-                            echo '<td id="checkin' . $reservation_user_info['reservations_id'] . '">';
-                            echo '</td>';
-                        }
-                    }
-                }
-
-                // checkout buttons or date checkout
-                if ($reservation_user_info['effectivedate'] != null) {
-                    echo "<td>" . date(self::getDateFormat() . " \à H:i:s", strtotime($reservation_user_info['effectivedate'])) . "</td>";
-                } else {
-                    if ($can_be_edited) {
-                        echo '<td id="checkout' . $reservation_user_info['reservations_id'] . '">';
-                        echo '<center>';
-                        echo '<a class="bouton" href="javascript:void(0);" onclick="checkout(' . $reservation_user_info['reservations_id'] . ')">';
-                        echo '<img title="' . _sx('tooltip', 'Set As Returned', "reservation") . '" alt="" src="../pics/greenbutton.png"></img>';
-                        echo '</a></center></td>';
-                    } else {
-                        echo '<td id="checkout' . $reservation_user_info['reservations_id'] . '">';
-                        echo '</td>';
-                    }
-                }
-
-                if ($can_be_edited) {
-                    // action
-                    $available_reservationsitem = PluginReservationReservation::getAvailablesItems($reservation->fields['begin'], $reservation->fields['end']);
-                    echo "<td>";
-                    echo '<ul style="list-style: none";>';
-
-                    // add item
-                    echo "<li><span class=\"bouton\" id=\"bouton_add" . $reservation_user_info['reservations_id'] . "\" onclick=\"javascript:afficher_cacher('add" . $reservation_user_info['reservations_id'] . "');\">" . _sx('button', 'Add an item') . "</span>
-                        <div id=\"add" . $reservation_user_info['reservations_id'] . "\" style=\"display:none;\">
-                        <form method='POST' name='form' action='" . Toolbox::getItemTypeSearchURL(__CLASS__) . "'>";
-                    echo '<select name="add_item">';
-                    foreach ($available_reservationsitem as $item) {
-                        echo "\t", '<option value="', $item['id'], '">', getItemForItemtype($item['itemtype'])->getTypeName() . ' - ' . htmlescape($item["name"]), '</option>';
-                    }
-
-                    echo "<input type='hidden' name='add_item_to_reservation' value='" . $reservation_user_info['reservations_id'] . "'>";
-                    echo "<input type='submit' class='submit' name='add' value=" . _sx('button', 'Add') . ">";
-                    Html::closeForm();
-                    echo "</div></li>";
-
-                    // switch item
-                    echo "<li><span class=\"bouton\" id=\"bouton_replace" . $reservation_user_info['reservations_id'] . "\" onclick=\"javascript:afficher_cacher('replace" . $reservation_user_info['reservations_id'] . "');\">" . _sx('button', 'Replace an item', 'reservation') . "</span>
-                        <div id=\"replace" . $reservation_user_info['reservations_id'] . "\" style=\"display:none;\">
-                    <form method='post' name='form' action='" . Toolbox::getItemTypeSearchURL(__CLASS__) . "'>";
-                    echo '<select name="switch_item">';
-                    foreach ($available_reservationsitem as $item) {
-                        echo "\t", '<option value="', $item['id'], '">', getItemForItemtype($item['itemtype'])->getTypeName() . ' - ' . htmlescape($item["name"]), '</option>';
-                    }
-                    echo "<input type='hidden' name='switch_item_to_reservation' value='" . $reservation_user_info['reservations_id'] . "'>";
-                    echo "<input type='submit' class='submit' name='submit' value=" . _sx('button', 'Save') . ">";
-                    Html::closeForm();
-                    echo "</div></li>";
-                    echo "</ul>";
-                    echo "</td>";
-
-                    // Edit
-                    $rowspan_line = 1;
-                    $multiEditParams = [];
-                    $multiEditParams[$reservation_user_info['reservations_id']] = $reservation_user_info['reservations_id'];
-                    if ($count == $rowspan_end_bis) {
-                        $i = $count;
-                        while ($i < count($reservations_user_list)) {
-                            if (
-                                $reservations_user_list[$i]['begin'] == $reservation_user_info['begin']
-                                && $reservations_user_list[$i]['end'] == $reservation_user_info['end']
-                            ) {
-                                $rowspan_line++;
-                                $multiEditParams[$reservations_user_list[$i]['reservations_id']] = $reservations_user_list[$i]['reservations_id'];
-                            } else {
-                                break;
-                            }
-                            $i++;
-                        }
-                        if ($rowspan_line > 1) {
-                            $rowspan_end_bis = $count + $rowspan_line;
-                        } else {
-                            $rowspan_end_bis++;
-                        }
-
-                        if ($rowspan_line > 1) {
-                            $str_multiEditParams = "?";
-                            foreach ($multiEditParams as $key => $value) {
-                                $str_multiEditParams = $str_multiEditParams . "&ids[$key]=$value";
-                            }
-
-                            // case if multi edit enabled for first item
-                            echo "<td class='showIfMultiEditEnabled' rowspan='" . $rowspan_line . "'>";
-                            echo "<a class='bouton' title='" . __('Edit multiple', 'reservation') . "' onclick=\"makeAChange('" . 'multiedit.form.php' . $str_multiEditParams . "');\"   href=\"javascript:void(0);\">" . __('Edit multiple', 'reservation') . "</a>";
-                            echo "</td>";
-
-                            // case if multi edit disable for first item
-                            echo "<td class='hideIfMultiEditEnabled' style='display: none;'>";
-                            echo '<ul style="list-style: none;">';
-                            echo "<li><a class=\"bouton\" title=\"" . __('Edit') . "\" onclick=\"makeAChange('" . Toolbox::getItemTypeFormURL('Reservation') . "?id=" . $reservation_user_info['reservations_id'] . "');\" href=\"javascript:void(0);\">" . _sx('button', 'Edit') . "</a></li>";
-                            echo "</ul>";
-                            echo "</td>";
-                        } else {
-                            // normal case (no group)
-                            echo "<td>";
-                            echo '<ul style="list-style: none;">';
-                            echo "<li><a class=\"bouton\" title=\"" . __('Edit') . "\" onclick=\"makeAChange('" . Toolbox::getItemTypeFormURL('Reservation') . "?id=" . $reservation_user_info['reservations_id'] . "');\" href=\"javascript:void(0);\">" . _sx('button', 'Edit') . "</a></li>";
-                            echo "</ul>";
-                            echo "</td>";
-                        }
-                    } else {
-                        // case if multi edit enabled for other items
-                        echo "<td class='hideIfMultiEditEnabled' style='display: none;'>";
-                        echo '<ul style="list-style: none;">';
-                        echo "<li><a class=\"bouton\" title=\"" . __('Edit') . "\" onclick=\"makeAChange('" . Toolbox::getItemTypeFormURL('Reservation') . "?id=" . $reservation_user_info['reservations_id'] . "');\"  href=\"javascript:void(0);\">" . _sx('button', 'Edit') . "</a></li>";
-                        echo "</ul>";
-                        echo "</td>";
-                    }
-                } else {
-                    echo '<td>';
-                    echo '</td>';
-                    echo '<td>';
-                    echo '</td>';
-                }
-
-                if (!$mode_auto) {
-                    echo "<td>";
-                    echo '<ul style="list-style: none;">';
-                    if ($reservation_user_info['baselinedate'] < date("Y-m-d H:i", time()) && $reservation_user_info['effectivedate'] == null) {
-                        echo '<li id="mailed' . $reservation_user_info['reservations_id'] . '">';
-                        echo '<a class="bouton" href="javascript:void(0);" onclick="mailuser(' . $reservation_user_info['reservations_id'] . ')" title="' . _sx('tooltip', 'Send an e-mail for the late reservation', "reservation") . '">';
-                        echo _sx('button', 'Send an e-mail', "reservation");
-                        echo '</a></li>';
-                        if (isset($reservation_user_info['mailingdate'])) {
-                            echo "<li>" . __('Last e-mail sent on', "reservation") . " </li>";
-                            echo "<li>" . date(self::getDateFormat() . " H:i", strtotime($reservation_user_info['mailingdate'])) . "</li>";
-                        }
-                    }
-                    echo "</ul>";
-                    echo "</td>";
-                }
-
-                echo "</tr>";
-                echo "<tr class='tab_bg_2'>";
+            $rows = [];
+            foreach (self::getPeriodSizes($reservations_user_list) as $index => $period_size) {
+                $rows[] = self::getReservationRow(
+                    $reservations_user_list[$index],
+                    array_slice($reservations_user_list, $index, $period_size),
+                    $can_edit,
+                    $begin,
+                    $end
+                );
             }
-            echo "</tr>";
+
+            $users[] = [
+                'name' => formatUserName($reservation_user_id, $user->fields["name"], $user->fields["realname"], $user->fields["firstname"]),
+                'reservations' => $rows,
+            ];
         }
 
-        echo "</tbody>";
-        echo "</table>";
-        echo "</div>";
+        TemplateRenderer::getInstance()->display('@reservation/reservations_list.html.twig', [
+            'include_future' => $includeFuture,
+            'mode_auto' => (bool) $config->getConfigurationValue("mode_auto"),
+            'checkin_enabled' => (bool) $config->getConfigurationValue("checkin", 0),
+            'form_url' => Toolbox::getItemTypeSearchURL(__CLASS__),
+            'users' => $users,
+        ]);
+    }
+
+    /**
+     * Group consecutive reservations made on the same period
+     *
+     * @param array $reservations reservations sorted by begin date
+     * @return array<int, int> for each reservation, size of the period it starts, or 0 if it belongs to the previous one
+     */
+    private static function getPeriodSizes(array $reservations): array
+    {
+        $sizes = [];
+        $first = 0;
+        foreach ($reservations as $index => $reservation) {
+            if (
+                $index > 0
+                && $reservation['begin'] == $reservations[$first]['begin']
+                && $reservation['end'] == $reservations[$first]['end']
+            ) {
+                $sizes[$first]++;
+                $sizes[$index] = 0;
+            } else {
+                $first = $index;
+                $sizes[$index] = 1;
+            }
+        }
+        return $sizes;
+    }
+
+    /**
+     * Get the data needed to display a reservation, see reservations_list.html.twig
+     *
+     * @param array $reservation_info reservation merged with plugin data
+     * @param array $period reservations of the period started by this one, empty if it does not start a period
+     */
+    private static function getReservationRow(array $reservation_info, array $period, bool $can_edit, string $begin, string $end): array
+    {
+        $id = $reservation_info['reservations_id'];
+        $reservation = new Reservation();
+        $reservation->getFromDB($id);
+        $reservationitems = $reservation->getConnexityItem('reservationitem', 'reservationitems_id');
+        $item = $reservationitems->getConnexityItem($reservationitems->fields['itemtype'], 'items_id');
+
+        $baselinedate = $reservation_info['baselinedate'];
+        $is_returned = $reservation_info['effectivedate'] != null;
+
+        $state = '';
+        if ($reservation_info["begin"] > $end) {
+            $state = 'future';
+        }
+        if ($baselinedate < $end && $baselinedate < date("Y-m-d H:i:s", time()) && !$is_returned) {
+            $state = 'late';
+        }
+
+        $available_items = [];
+        if ($can_edit) {
+            foreach (PluginReservationReservation::getAvailablesItems($reservation->fields['begin'], $reservation->fields['end']) as $available_item) {
+                $available_items[] = [
+                    'id' => $available_item['id'],
+                    'label' => getItemForItemtype($available_item['itemtype'])->getTypeName() . ' - ' . $available_item["name"],
+                ];
+            }
+        }
+
+        $ids = array_column($period, 'reservations_id', 'reservations_id');
+
+        return [
+            'id' => $id,
+            'item_name' => $item->fields['name'],
+            'item_url' => $item->getFormURLWithID($item->fields['id']),
+            'tooltip' => getToolTipforItem($item),
+            'state' => $state,
+            'first_of_period' => $period !== [],
+            'period_size' => count($period),
+            'begin' => self::formatDateTime($reservation->fields['begin']),
+            'end' => self::formatDateTime($baselinedate),
+            'comment' => $reservation->fields['comment'],
+            'is_leaving' => date("Y-m-d", strtotime($reservation->fields['begin'])) == date("Y-m-d", strtotime($begin)),
+            'is_returning' => date("Y-m-d", strtotime($baselinedate)) == date("Y-m-d", strtotime($end)),
+            'checkin_date' => $reservation_info['checkindate'] != null ? self::formatDateTime($reservation_info['checkindate']) : null,
+            'checkout_date' => $is_returned ? self::formatDateTime($reservation_info['effectivedate'], '\à H:i:s') : null,
+            'can_edit' => $can_edit,
+            'available_items' => $available_items,
+            'edit_url' => Toolbox::getItemTypeFormURL('Reservation') . '?id=' . $id,
+            'multiedit_url' => 'multiedit.form.php?' . http_build_query(['ids' => $ids]),
+            'can_mail' => $baselinedate < date("Y-m-d H:i", time()) && !$is_returned,
+            'mailing_date' => isset($reservation_info['mailingdate']) ? self::formatDateTime($reservation_info['mailingdate']) : null,
+        ];
     }
 
     /**
@@ -711,23 +547,15 @@ class PluginReservationMenu extends CommonGLPI
      */
     public static function displayTabContentForAvailableHardware()
     {
-        global $CFG_GLPI, $DB;
-
         if (!Session::haveRightsOr(ReservationItem::$rightname, [READ, ReservationItem::RESERVEANITEM])) {
             return false;
         }
 
-        $showentity = Session::isMultiEntitiesMode();
         if (isset($_SESSION['glpi_saved']['PluginReservationMenu'])) {
             $_POST = $_SESSION['glpi_saved']['PluginReservationMenu'];
         }
         $begin = $_SESSION['glpi_plugin_reservation_form_dates']["begin"];
         $end   = $_SESSION['glpi_plugin_reservation_form_dates']["end"];
-
-        echo "<div class='center'>\n";
-        echo "<form name='form' method='GET' action='" . Reservation::getFormURL() . "'>\n";
-        echo "<table class='tab_cadre' style=\"border-spacing:20px;\">\n";
-        echo "<tr>";
 
         $plugin_config = new PluginReservationConfig();
         $custom_categories = $plugin_config->getConfigurationValue("custom_categories", 0);
@@ -741,35 +569,33 @@ class PluginReservationMenu extends CommonGLPI
 
         if ($custom_categories) {
             $available_reservationsitem = PluginReservationCategory::getReservationItems($begin, $end, true, ['availability_filters' => $filter_selections]);
-            self::displayItemsInCustomCategories($available_reservationsitem);
+            $categories = self::getItemsInCustomCategories($available_reservationsitem);
         } else {
             $available_reservationsitem = PluginReservationReservation::getAvailablesItems($begin, $end, $filter_selections);
-            self::displayItemsInTypesCategories($available_reservationsitem);
+            $categories = self::getItemsInTypesCategories($available_reservationsitem);
         }
 
-        echo "</tr>";
-        echo "<tr class='tab_bg_1 center'><td colspan='" . ($showentity ? "5" : "4") . "'>";
-        echo "<input type='submit' value='" . __('Create new reservation', "reservation") . "' class='submit'></td></tr>\n";
-
-        echo "</table>\n";
-
-        echo "<input type='hidden' name='id' value=''>";
-        echo "<input type='hidden' name='begin' value='" . $begin . "'>";
-        echo "<input type='hidden' name='end' value='" . $end . "'>";
-        Html::closeForm();
-        echo "</div>";
+        TemplateRenderer::getInstance()->display('@reservation/available_items.html.twig', [
+            'form_url' => Reservation::getFormURL(),
+            'begin' => $begin,
+            'end' => $end,
+            'show_entity' => Session::isMultiEntitiesMode(),
+            'categories' => $categories,
+        ]);
     }
 
-    private static function displayItemsInCustomCategories($available_reservationsitem = [])
+    /**
+     * @return list<array{name: string, items: array}> non-empty categories, see available_items.html.twig
+     */
+    private static function getItemsInCustomCategories($available_reservationsitem = []): array
     {
-        global $CFG_GLPI;
         $plugin_config = new PluginReservationConfig();
         $use_items_types = $plugin_config->getConfigurationValue("use_items_types", 0);
 
-        $categories_names = PluginReservationCategory::getCategoriesNames();
+        $categories = [];
 
-        // display the custom categories first
-        foreach ($categories_names as $category_name) {
+        // the custom categories first
+        foreach (PluginReservationCategory::getCategoriesNames() as $category_name) {
             if ($category_name != 'zzpluginnotcategorized') {
                 $category_items = array_filter(
                     $available_reservationsitem,
@@ -777,12 +603,13 @@ class PluginReservationMenu extends CommonGLPI
                         return ($element['category_name'] == $category_name);
                     }
                 );
-
-                self::displayCategory($category_name, $category_items);
+                if ($category_items !== []) {
+                    $categories[] = self::getCategory($category_name, PluginReservationCategory::sortItemsByPriority($category_items));
+                }
             }
         }
 
-        // display the remaining items
+        // the remaining items
         $remaining_items = array_filter(
             $available_reservationsitem,
             function ($element) {
@@ -791,16 +618,22 @@ class PluginReservationMenu extends CommonGLPI
         );
 
         if ($use_items_types) {
-            self::displayItemsInTypesCategories($remaining_items);
-        } else {
-            self::displayCategory('', $remaining_items);
+            return array_merge($categories, self::getItemsInTypesCategories($remaining_items));
         }
+        if ($remaining_items !== []) {
+            $categories[] = self::getCategory('', $remaining_items);
+        }
+        return $categories;
     }
 
-    private static function displayItemsInTypesCategories($available_reservationsitem = [])
+    /**
+     * @return list<array{name: string, items: array}> non-empty categories, see available_items.html.twig
+     */
+    private static function getItemsInTypesCategories($available_reservationsitem = []): array
     {
         global $CFG_GLPI;
 
+        $categories = [];
         foreach ($CFG_GLPI["reservation_types"] as $itemtype) {
             $type_items = array_filter(
                 $available_reservationsitem,
@@ -808,52 +641,34 @@ class PluginReservationMenu extends CommonGLPI
                     return ($element['itemtype'] == $itemtype);
                 }
             );
-
-            $item = getItemForItemtype($itemtype);
-            self::displayCategory($item->getTypeName(), $type_items);
+            if ($type_items !== []) {
+                $categories[] = self::getCategory(getItemForItemtype($itemtype)->getTypeName(), $type_items);
+            }
         }
+        return $categories;
     }
 
-    private static function displayCategory($category_name = '', $category_items = [])
+    /**
+     * Get the data needed to display a category of available items
+     */
+    private static function getCategory(string $category_name, array $category_items): array
     {
-        if (empty($category_items)) {
-            return;
-        }
-
         $showentity = Session::isMultiEntitiesMode();
-        echo "<td style=\"display:inline-block;\" valign=\"top\">";
 
-        echo "\n\t<table class='tab_cadre'>";
-        echo "<tr><th colspan='" . ($showentity ? "6" : "5") . "'>" . $category_name . "</th></tr>\n";
-
+        $items = [];
         foreach ($category_items as $reservation_item) {
             $item = getItemForItemtype($reservation_item['itemtype']);
             $item->getFromDB($reservation_item['items_id']);
-            echo "<td>";
-            echo Html::getCheckbox([
-                'name' => "item[" . $reservation_item["id"] . "]",
-                "value" => $reservation_item["id"],
-                "zero_on_empty" => false,
-            ]);
-            echo "</td>";
-
-            echo "<td>";
-            echo Html::link($item->fields['name'], $item->getFormURLWithID($item->fields['id']));
-            echo "</td>";
-            echo "<td>" . nl2br($reservation_item['comment'] ?? '') . "</td>";
-
-            if ($showentity) {
-                echo "<td>" . Dropdown::getDropdownName("glpi_entities", $reservation_item["entities_id"]) . "</td>";
-            }
-
-            echo "<td>";
-            getToolTipforItem($item);
-            echo "</td>";
-
-            echo "<td><a title=\"Show Calendar\" href='../../../front/reservation.php?reservationitems_id=" . $reservation_item['id'] . "'><i class=\"far fa-calendar-alt\"></i></a></td>";
-            echo "</tr>\n";
+            $items[] = [
+                'id' => $reservation_item['id'],
+                'name' => $item->fields['name'],
+                'url' => $item->getFormURLWithID($item->fields['id']),
+                'comment' => $reservation_item['comment'] ?? '',
+                'entity' => $showentity ? Dropdown::getDropdownName("glpi_entities", $reservation_item["entities_id"]) : '',
+                'tooltip' => getToolTipforItem($item),
+            ];
         }
-        echo "</table>\n";
-        echo "</td>";
+
+        return ['name' => $category_name, 'items' => $items];
     }
 }

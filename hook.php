@@ -33,12 +33,26 @@ function plugin_reservation_install()
                 `reservationitems_id` int UNSIGNED NOT NULL,
                 `priority` int(11) NOT NULL,
                 PRIMARY KEY (`id`),
-                  KEY `reservationitems_id` (`reservationitems_id`),
-                  KEY `categories_id` (`categories_id`),
-                  UNIQUE (`categories_id`, `reservationitems_id`)
+                  UNIQUE KEY `unicity` (`reservationitems_id`),
+                  KEY `categories_id` (`categories_id`)
                 ) ENGINE=InnoDB  DEFAULT CHARSET={$default_charset} COLLATE={$default_collation}";
 
         $DB->doQuery($query, $DB->error());
+    }
+
+    if (!isIndex('glpi_plugin_reservation_categories_items', 'unicity')) { // UPDATE > 3.2.0
+        // an item has only one category: remove the assignments to a missing category, then keep the oldest one
+        $DB->doQuery("DELETE `ci`
+            FROM `glpi_plugin_reservation_categories_items` AS `ci`
+            LEFT JOIN `glpi_plugin_reservation_categories` AS `c` ON `c`.`id` = `ci`.`categories_id`
+            WHERE `c`.`id` IS NULL OR `c`.`name` = 'zzpluginnotcategorized'");
+        $DB->doQuery("DELETE `ci`
+            FROM `glpi_plugin_reservation_categories_items` AS `ci`
+            INNER JOIN `glpi_plugin_reservation_categories_items` AS `older`
+                ON `older`.`reservationitems_id` = `ci`.`reservationitems_id` AND `older`.`id` < `ci`.`id`");
+
+        $migration->addKey('glpi_plugin_reservation_categories_items', 'reservationitems_id', 'unicity', 'UNIQUE');
+        $migration->dropKey('glpi_plugin_reservation_categories_items', 'reservationitems_id');
     }
 
     if ($DB->tableExists('glpi_plugin_reservation_reservations')) { // UPDATE 2.2.0

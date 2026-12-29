@@ -1,7 +1,11 @@
 <?php
 
+use Glpi\Exception\Http\NotFoundHttpException;
+
 // Reservation plugin includes
 include_once(__DIR__ . '/../inc/includes.php');
+
+global $CFG_GLPI;
 
 $plugin = new Plugin();
 if ($plugin->isActivated("reservation")) {
@@ -52,11 +56,8 @@ if ($plugin->isActivated("reservation")) {
     }
     Html::footer();
 } else {
-    Html::header(__('Setup'), '', "config", "plugins");
-    echo "<div class='center'><br><br>"
-        . "<img src=\"" . $CFG_GLPI["root_doc"] . "/pics/warning.png\" alt='warning'><br><br>";
-    echo "<b>" . __('Please activate the plugin', 'reservation') . "</b></div>";
-    Html::footer();
+    // GLPI does not load the templates of an inactive plugin
+    throw new NotFoundHttpException();
 }
 
 function getAbsolutePath()

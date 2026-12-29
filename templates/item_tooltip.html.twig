@@ -1,0 +1,16 @@
+{#
+ # Info-bulle décrivant un matériel réservable.
+ #
+ # tooltip : null si l'info-bulle est désactivée, sinon
+ #   - comment : string, peut contenir du HTML
+ #   - fields  : liste de {label, value}
+ #}
+{% if tooltip is not null %}
+    {% set content %}
+        {{ tooltip.comment|safe_html }}
+        {% for field in tooltip.fields %}
+            <br><b>{{ field.label }} : </b>{{ field.value }}
+        {% endfor %}
+    {% endset %}
+    {% do call('Html::showToolTip', ['' ~ content|trim]) %}
+{% endif %}

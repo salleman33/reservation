@@ -428,3 +428,32 @@ msgstr ""
 #: inc/task.class.php:156
 msgid "no conflict reservation !"
 msgstr ""
+
+#: templates/config.html.twig
+msgid "New category"
+msgstr ""
+
+#: templates/config.html.twig
+msgid "Use only letters and digits, and a name that is not in the list yet"
+msgstr ""
+
+#: templates/config_macros.html.twig
+msgctxt "button"
+msgid "Configure"
+msgstr ""
+
+#: templates/config_category.html.twig
+msgid "Add to the category"
+msgstr ""
+
+#: templates/config_category.html.twig
+msgid "Remove from the category"
+msgstr ""
+
+#: templates/config_category.html.twig
+msgid "Move up"
+msgstr ""
+
+#: templates/config_category.html.twig
+msgid "Move down"
+msgstr ""

@@ -4,23 +4,21 @@ function afficher_cacher(id) {
       document.getElementById('bouton_' + id).style.display = 'none';
    } else {
       document.getElementById(id).style.display = 'none';
-      document.getElementById('bouton_' + id).style.display = 'inline';
+      document.getElementById('bouton_' + id).style.display = '';
    }
    return true;
 }
 
-function afficher_cacher_simple(id) {
-   if (document.getElementById(id).style.display == 'none') {
-      document.getElementById(id).style.display = 'inline';
-   } else {
-      document.getElementById(id).style.display = 'none';
-   }
-   return true;
-}
+// Show the options which depend on a switch, or on a given value of a select, of the configuration page
+$(document).on('change', '[data-reservation-toggle]', function () {
+   const visible = this.type === 'checkbox' ? this.checked : this.value === this.dataset.reservationToggleValue;
+   document.getElementById(this.dataset.reservationToggle).classList.toggle('d-none', !visible);
+});
 
-
-function createCategoryEnter() {
+function createCategoryEnter(event) {
    if (event.key === 'Enter') {
+      // do not submit the form
+      event.preventDefault();
       createCategory();
    }
 }
@@ -82,66 +80,42 @@ function downItemInCategory() {
 }
 
 
-function configCategory(category) {
+function configCategory(button) {
    const form = document.getElementById("formPluginReservationConfigs");
    const hiddenField = document.createElement('input');
    hiddenField.type = 'hidden';
    hiddenField.name = 'configCategorySubmit';
-   hiddenField.value = category;
+   hiddenField.value = button.closest('[data-category]').dataset.category;
    form.appendChild(hiddenField);
    form.submit();
 }
 
-function deleteCategory(category) {
-   var element = document.getElementById("trConfigCategory_" + category);
-   // var tbody_source = element.getElementsByTagName('tbody')[0];
-   // element.removeChild(tbody_source);
-   element.parentNode.removeChild(element);
+function deleteCategory(button) {
+   button.closest('[data-category]').remove();
 }
 
 function createCategory() {
-   // TODO : verifier si la categorie n'existe pas deja ! 
+   const titleField = document.getElementById('newCategoryTitle');
+   const title = titleField.value.trim();
+   const container = document.getElementById('categoriesContainer');
+   const exists = Array.from(container.children).some(
+      (row) => row.dataset.category.toLowerCase() === title.toLowerCase()
+   );
 
-
-   titleField = document.getElementById('newCategoryTitle');
-   titleValue = titleField.value;
-   if (!/^([a-zA-Z0-9]+)$/.test(titleValue) || titleValue === 'zzpluginnotcategorized') {
-      titleField.style.backgroundColor = "red";
+   const valid = /^[a-zA-Z0-9]+$/.test(title) && title !== 'zzpluginnotcategorized' && !exists;
+   titleField.classList.toggle('is-invalid', !valid);
+   if (!valid) {
       return;
    }
-   titleField.style.backgroundColor = "initial";
    titleField.value = "";
-   
-   var tr = document.createElement('tr');
-   tr.setAttribute('class', 'listCustomCategories');
-   tr.setAttribute('id', 'trConfigCategory_' + titleValue);
 
-   var td1 = document.createElement("td");
-   td1.appendChild(document.createTextNode(titleValue));
-
-   var tdconfig = document.createElement("td");
-   tdconfig.appendChild(document.createTextNode("config"));
-   tdconfig.setAttribute('class', 'categoryConfig');
-   tdconfig.setAttribute('onclick', 'configCategory(\'' + titleValue + '\')');
-
-   var del = document.createElement("td");
-   del.appendChild(document.createTextNode("X"));
-   del.setAttribute('class', 'categoryClose');
-   del.setAttribute('onclick', 'deleteCategory(\'' + titleValue + '\')');
-
-   var input = document.createElement("input");
-   input.setAttribute('type', 'hidden');
-   input.setAttribute('name', 'category_' + titleValue);
-   input.setAttribute('value', titleValue);
-
-   tr.appendChild(td1);
-   tr.appendChild(tdconfig);
-   tr.appendChild(del);
-   tr.appendChild(input);
-
-   var table = document.getElementById('categoriesContainer');
-   var tbody_source = table.getElementsByTagName('tbody')[0];
-   tbody_source.appendChild(tr);
+   const row = document.getElementById('categoryTemplate').content.firstElementChild.cloneNode(true);
+   row.dataset.category = title;
+   row.querySelector('.category-name').textContent = title;
+   const input = row.querySelector('input');
+   input.name = 'category_' + title;
+   input.value = title;
+   container.appendChild(row);
 }
 
 var fixHelper = function (e, ui) {
@@ -170,17 +144,6 @@ var updateHiddenConfig = function (e, ui) {
       tbody_dst.childNodes[i].getElementsByClassName('index')[0].innerHTML = i + 1;
    }
 };
-
-
-
-(function () {
-
-   $('.noEnterSubmit').keypress(function (e) {
-      // if ( e.which == 13 ) return false;
-      // //or...
-      if (e.which == 13) e.preventDefault();
-   });
-})();
 
 
 // Handle click event on the Allow Multiple Edit checkbox on the menu.class.php

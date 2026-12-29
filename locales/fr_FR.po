@@ -130,7 +130,6 @@ msgid "Available Hardware"
 msgstr "Matériels disponibles"
 
 #: inc/config.class.php:76
-#, fuzzy
 msgid "Available Items"
 msgstr "Matériels disponibles"
 
@@ -201,7 +200,7 @@ msgstr "Réservations actuelles et à venir"
 
 #: inc/config.class.php:148
 msgid "Default"
-msgstr ""
+msgstr "Par défaut"
 
 #: inc/config.class.php:175
 msgid "Delay the start of the conflicted reservation"
@@ -243,6 +242,8 @@ msgstr "Modifier le groupe"
 #: inc/config.class.php:186
 msgid "Enable access for users with Read and Make a reservation right"
 msgstr ""
+"Autoriser l'accès aux utilisateurs ayant les droits « Lecture » et « Faire "
+"une réservation »"
 
 #: inc/config.class.php:249
 msgid "Enable auto check in"
@@ -332,7 +333,7 @@ msgstr "Réservations actuelles"
 
 #: inc/config.class.php:78
 msgid "Selected Items"
-msgstr ""
+msgstr "Matériels sélectionnés"
 
 #: inc/menu.class.php:589
 msgctxt "button"
@@ -411,6 +412,8 @@ msgid ""
 "Users can only checkin/out and edit their own reservations (bypass for "
 "admins with delete rights)"
 msgstr ""
+"Les utilisateurs ne peuvent acquitter et modifier que leurs propres "
+"réservations (sauf les administrateurs ayant le droit de suppression)"
 
 #: inc/config.class.php:235
 msgid "Waiting time (in hour) to cancel the unclaimed reservation"
@@ -445,6 +448,55 @@ msgstr "pour les reservations faites jusqu'à (en minutes)"
 #: inc/task.class.php:156
 msgid "no conflict reservation !"
 msgstr "Supprimer la réservation en conflit"
+
+#: inc/category.class.php
+msgid "This category does not exist anymore, nothing has been saved"
+msgstr "Cette catégorie n'existe plus, rien n'a été enregistré"
+
+#: inc/category.class.php
+msgid ""
+"Some items have been assigned to another category in the meantime, they have "
+"not been moved"
+msgstr ""
+"Des matériels ont été affectés à une autre catégorie entre-temps, ils n'ont "
+"pas été déplacés"
+
+#: templates/config.html.twig
+msgid "New category"
+msgstr "Nouvelle catégorie"
+
+#: templates/config.html.twig
+msgid "Use only letters and digits, and a name that is not in the list yet"
+msgstr "Utilisez uniquement des lettres sans accent et des chiffres, et un nom absent de la liste"
+
+#: templates/config_macros.html.twig
+msgctxt "button"
+msgid "Configure"
+msgstr "Configurer"
+
+#: templates/config_category.html.twig
+msgid "Add to the category"
+msgstr "Ajouter à la catégorie"
+
+#: templates/config_category.html.twig
+msgid "Remove from the category"
+msgstr "Retirer de la catégorie"
+
+#: templates/config_category.html.twig
+msgid "Move up"
+msgstr "Monter"
+
+#: templates/config_category.html.twig
+msgid "Move down"
+msgstr "Descendre"
+
+#: inc/category.class.php
+msgid "The form has not been received completely, nothing has been saved"
+msgstr "Le formulaire n'a pas été reçu en entier, rien n'a été enregistré"
+
+#: inc/api.class.php
+msgid "several reservations match, nothing has been changed"
+msgstr "plusieurs réservations correspondent, rien n'a été modifié"
 
 #~ msgid "Drag and drop items on a custom category :"
 #~ msgstr "Glisser et déposer les objets dans une catégorie personnalisée"

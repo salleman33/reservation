@@ -1,0 +1,93 @@
+# To publish a release:
+#   1. update PLUGIN_RESERVATION_VERSION in setup.php and add the version to reservation.xml
+#   2. git tag v3.2.1 && git push origin v3.2.1
+#
+# To test the packages without publishing anything, run this workflow by hand
+# on a branch: they are attached to the run as an artifact.
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Two runs must not publish the same version at the same time
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check that the tag matches the plugin version
+        if: github.ref_type == 'tag'
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          if ! grep -qF "define('PLUGIN_RESERVATION_VERSION', '$version');" setup.php; then
+            echo "::error file=setup.php::PLUGIN_RESERVATION_VERSION is not $version"
+            exit 1
+          fi
+          if ! grep -qF "<num>$version</num>" reservation.xml; then
+            echo "::error file=reservation.xml::version $version is missing"
+            exit 1
+          fi
+
+      - name: Check PHP syntax
+        run: git ls-files -z '*.php' | xargs -0 -n1 php -l
+
+      - name: Regenerate the locales
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gettext
+          make locales
+
+      # The regenerated locales go into the packages, they are not committed to the repository
+      - name: Build the packages
+        run: |
+          git add --update locales
+          make archives REF="$(git write-tree)"
+
+      - name: Keep the packages with the run
+        uses: actions/upload-artifact@v7
+        with:
+          name: reservation
+          path: |
+            reservation.zip
+            reservation.tar
+
+      - name: Publish the release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The packages are uploaded to a draft, then published together: installers never see
+          # a partial pair, and the packages of a published release are never replaced
+          is_draft="$(gh release list --limit 1000 --json tagName,isDraft \
+            --jq '.[] | select(.tagName == env.GITHUB_REF_NAME) | .isDraft')"
+          if [ -z "$is_draft" ]; then
+            gh release create "$GITHUB_REF_NAME" --draft --verify-tag --generate-notes
+          elif [ "$is_draft" = false ]; then
+            # The release already exists when the tag was created from the GitHub releases page
+            packages="$(gh release view "$GITHUB_REF_NAME" --json assets \
+              --jq '.assets[].name | select(. == "reservation.zip" or . == "reservation.tar")')"
+            if [ -n "$packages" ]; then
+              echo "::error::$GITHUB_REF_NAME is already published with its packages, they are not replaced: publish a new version"
+              exit 1
+            fi
+            gh release edit "$GITHUB_REF_NAME" --draft
+          fi
+
+          gh release upload "$GITHUB_REF_NAME" reservation.zip reservation.tar --clobber
+
+          # Check that the uploaded packages are the ones of this run
+          gh release download "$GITHUB_REF_NAME" --dir uploaded --pattern reservation.zip --pattern reservation.tar
+          cmp reservation.zip uploaded/reservation.zip
+          cmp reservation.tar uploaded/reservation.tar
+
+          gh release edit "$GITHUB_REF_NAME" --draft=false

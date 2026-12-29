@@ -1,0 +1,14 @@
+/* configuration page: options which depend on the previous switch */
+.reservation-config .reservation-suboptions {
+    margin-left: 0.75rem;
+    padding-left: 1.25rem;
+    border-left: 2px solid var(--tblr-border-color);
+}
+
+/* the save button stays visible on this long page */
+.reservation-config .reservation-config-footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    background-color: var(--tblr-body-bg);
+}

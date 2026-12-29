@@ -62,6 +62,29 @@ xgettext `find -not -regex $EXCLUDE_REGEX -type f -name "*.php"` \
     --keyword=_nx:$F_ARGS_NX \
     --keyword=_sn:$F_ARGS_SN
 
+# Append locales from Twig templates
+# Each {{ ... }} and {% ... %} is turned into PHP code, so that xgettext can read it
+# Comments are replaced by their newlines, to keep the line numbers
+for file in $(find -not -regex $EXCLUDE_REGEX -type f -name "*.twig")
+do
+    perl -0pe 's/\{#(.*?)#\}/"\n" x ($1 =~ tr|\n||)/gse; s/\{\{(.*?)\}\}/<?php $1; ?>/gs; s/\{%(.*?)%\}/<?php $1; ?>/gs' "$file" | xgettext - \
+        -o $POTFILE \
+        -L PHP \
+        --add-comments=TRANS \
+        --from-code=UTF-8 \
+        --force-po \
+        --join-existing \
+        --sort-output \
+        --keyword=_n:$F_ARGS_N \
+        --keyword=__s:$F_ARGS__S \
+        --keyword=__:$F_ARGS__ \
+        --keyword=_x:$F_ARGS_X \
+        --keyword=_sx:$F_ARGS_SX \
+        --keyword=_nx:$F_ARGS_NX \
+        --keyword=_sn:$F_ARGS_SN
+    sed -i "s|standard input:|$file:|g" $POTFILE
+done
+
 # Update main language
 LANG=C msginit --no-translator -i $POTFILE -l en_GB -o $WORKING_DIR/locales/en_GB.po
 
@@ -69,7 +92,7 @@ LANG=C msginit --no-translator -i $POTFILE -l en_GB -o $WORKING_DIR/locales/en_G
 for file in $(ls -1 $WORKING_DIR/locales/*.po |grep -v en_GB)
 do 
     echo "update $file"
-    msgmerge -U $file $POTFILE
+    msgmerge --backup=none -U $file $POTFILE
 done
 
 

@@ -1,0 +1,69 @@
+{#
+ # Affectation des matériels à une catégorie personnalisée.
+ #
+ # form_url        : cible du formulaire
+ # category        : nom de la catégorie
+ # available_items : matériels sans catégorie
+ # selected_items  : matériels de la catégorie, par ordre d'affichage
+ #}
+{% macro items_select(id, size, items, label) %}
+    <label class="form-label" for="select_{{ id }}">{{ label }}</label>
+    <select class="form-select" id="select_{{ id }}" size="{{ size }}" data-initial-items="{{ items|column('id')|json_encode }}">
+        {% for item in items %}
+            <option value="{{ item.id }}">{{ item.name }}</option>
+        {% endfor %}
+    </select>
+{% endmacro %}
+{% macro move_button(action, icon, label) %}
+    <button type="button" class="btn btn-icon btn-outline-secondary" onclick="{{ action }}()" title="{{ label }}" aria-label="{{ label }}">
+        <i class="{{ icon }}" aria-hidden="true"></i>
+    </button>
+{% endmacro %}
+{% import '@reservation/config_macros.html.twig' as macros %}
+{% set size = max(10, min(25, available_items|length + selected_items|length)) %}
+
+<form id="formPluginReservationConfigs" class="reservation-config" method="post" action="{{ form_url }}">
+    <script>
+        $('#formPluginReservationConfigs').submit(function() {
+            const select = document.getElementById('select_selectedItems');
+            const selected = Array.from(select.options, (option) => Number(option.value));
+            const removed = JSON.parse(select.dataset.initialItems).filter((id) => !selected.includes(id));
+            // a single field, so that the server never gets a part of the changes only
+            this.elements.categoryItems.value = JSON.stringify({selected, removed});
+            return true;
+        });
+    </script>
+    <input type="hidden" name="configCategoryItems" value="{{ category }}">
+    {# rempli à l'envoi du formulaire : matériels de la catégorie, dans l'ordre, et matériels retirés #}
+    <input type="hidden" name="categoryItems">
+
+    <div class="card">
+        {{ macros.card_header(category, 'ti ti-category') }}
+        <div class="card-body">
+            <div class="row g-3 align-items-center">
+                <div class="col-12 col-md">
+                    {{ _self.items_select('availableItems', size, available_items, __('Available Items', 'reservation')) }}
+                </div>
+                <div class="col-12 col-md-auto d-flex flex-md-column justify-content-center gap-2">
+                    {{ _self.move_button('addItemToCategory', 'ti ti-arrow-right', __('Add to the category', 'reservation')) }}
+                    {{ _self.move_button('removeItemFromCategory', 'ti ti-arrow-left', __('Remove from the category', 'reservation')) }}
+                </div>
+                <div class="col-12 col-md">
+                    {{ _self.items_select('selectedItems', size, selected_items, __('Selected Items', 'reservation')) }}
+                </div>
+                <div class="col-12 col-md-auto d-flex flex-md-column justify-content-center gap-2">
+                    {{ _self.move_button('upItemInCategory', 'ti ti-arrow-up', __('Move up', 'reservation')) }}
+                    {{ _self.move_button('downItemInCategory', 'ti ti-arrow-down', __('Move down', 'reservation')) }}
+                </div>
+            </div>
+        </div>
+        <div class="card-footer d-flex justify-content-between">
+            <a class="btn btn-ghost-secondary" href="{{ form_url }}">
+                <i class="ti ti-arrow-back-up me-1" aria-hidden="true"></i>{{ _x('button', 'Cancel') }}
+            </a>
+            <button type="submit" class="btn btn-primary">
+                <i class="ti ti-device-floppy me-1" aria-hidden="true"></i>{{ _x('button', 'Save') }}
+            </button>
+        </div>
+    </div>
+</form>

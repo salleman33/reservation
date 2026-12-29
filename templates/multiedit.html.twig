@@ -1,0 +1,80 @@
+{#
+ # Modification groupée de réservations d'un même utilisateur sur une même période.
+ #
+ # form_url          : cible du formulaire
+ # reservation_ids   : identifiants des réservations
+ # items             : liste de {type, name}
+ # users_id          : identifiant de l'utilisateur
+ # user_name         : nom de l'utilisateur
+ # begin, end        : période commune
+ # duration          : durée présélectionnée en secondes (0 pour saisir une date de fin)
+ # comment           : commentaire
+ # can_purge         : bool
+ # can_update        : bool
+ #}
+{% set rand = random() %}
+{% set end_id = 'date_end' ~ rand %}
+{% set end_url = config('root_doc') ~ '/ajax/planningend.php' %}
+{% set end_params = {duration: '__VALUE__', end: end, name: 'resa[end]'} %}
+
+<div class="center">
+    <form method="post" name="form" action="{{ form_url }}">
+        {% for id in reservation_ids %}
+            <input type="hidden" name="resa_ids[{{ id }}]" value="{{ id }}">
+        {% endfor %}
+        <input type="hidden" name="users_id" value="{{ users_id }}">
+        <table class="tab_cadre" width="700px">
+            <tr><th colspan="2">{{ __('Update multiple items', 'reservation') }}</th></tr>
+            <tr class="tab_bg_1">
+                <td>{{ _n('Item', 'Items', items|length) }}</td>
+                <td>
+                    {% for item in items %}
+                        <span class="b">{{ __('%1$s - %2$s')|format(item.type, item.name) }}</span><br>
+                    {% endfor %}
+                </td>
+            </tr>
+            <tr class="tab_bg_2">
+                <td>{{ __('By') }}</td>
+                <td>{{ user_name }}</td>
+            </tr>
+            <tr class="tab_bg_2">
+                <td>{{ __('Start date') }}</td>
+                <td>{% do call('Html::showDateTimeField', ['resa[begin]', {value: begin, maybeempty: false}]) %}</td>
+            </tr>
+            <tr class="tab_bg_2">
+                <td>{{ __('Duration') }}</td>
+                <td>
+                    {% do call('Dropdown::showTimeStamp', ['resa[_duration]', {
+                        min: 0,
+                        max: 24 * constant('HOUR_TIMESTAMP'),
+                        value: duration,
+                        emptylabel: __('Specify an end date'),
+                        rand: rand
+                    }]) %}
+                    <br>
+                    <div id="{{ end_id }}"></div>
+                    {% do call('Ajax::updateItemOnSelectEvent', ['dropdown_resa[_duration]' ~ rand, end_id, end_url, end_params]) %}
+                    {% if duration == 0 %}
+                        {% do call('Ajax::updateItem', [end_id, end_url, end_params|merge({duration: 0})]) %}
+                    {% endif %}
+                </td>
+            </tr>
+            <tr class="tab_bg_2">
+                <td>{{ __('Comments') }}</td>
+                <td><textarea name="comment" rows="8" cols="60">{{ comment }}</textarea></td>
+            </tr>
+            <tr class="tab_bg_2">
+                {% if can_purge %}
+                    <td class="top center">
+                        <input type="submit" name="purge" value="{{ _x('button', 'Delete permanently') }}" class="submit">
+                    </td>
+                {% endif %}
+                {% if can_update %}
+                    <td class="top center">
+                        <input type="submit" name="update" value="{{ _x('button', 'Save') }}" class="submit">
+                    </td>
+                {% endif %}
+            </tr>
+        </table>
+    </form>
+</div>
