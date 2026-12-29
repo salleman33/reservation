@@ -8,7 +8,7 @@
  #}
 {% macro items_select(id, size, items, label) %}
     <label class="form-label" for="select_{{ id }}">{{ label }}</label>
-    <select class="form-select" id="select_{{ id }}" size="{{ size }}">
+    <select class="form-select" id="select_{{ id }}" size="{{ size }}" data-initial-items="{{ items|column('id')|json_encode }}">
         {% for item in items %}
             <option value="{{ item.id }}">{{ item.name }}</option>
         {% endfor %}
@@ -25,20 +25,17 @@
 <form id="formPluginReservationConfigs" class="reservation-config" method="post" action="{{ form_url }}">
     <script>
         $('#formPluginReservationConfigs').submit(function() {
-            for (const item of document.getElementById('select_selectedItems').options) {
-                $('<input />').attr('type', 'hidden')
-                    .attr('name', 'option_selectedItems_' + item.value)
-                    .attr('value', item.value)
-                    .appendTo('#formPluginReservationConfigs');
-            }
+            const select = document.getElementById('select_selectedItems');
+            const selected = Array.from(select.options, (option) => Number(option.value));
+            const removed = JSON.parse(select.dataset.initialItems).filter((id) => !selected.includes(id));
+            // a single field, so that the server never gets a part of the changes only
+            this.elements.categoryItems.value = JSON.stringify({selected, removed});
             return true;
         });
     </script>
     <input type="hidden" name="configCategoryItems" value="{{ category }}">
-    {# les matériels retirés sont ceux qui étaient dans la catégorie au chargement de la page #}
-    {% for item in selected_items %}
-        <input type="hidden" name="previous_items[]" value="{{ item.id }}">
-    {% endfor %}
+    {# rempli à l'envoi du formulaire : matériels de la catégorie, dans l'ordre, et matériels retirés #}
+    <input type="hidden" name="categoryItems">
 
     <div class="card">
         {{ macros.card_header(category, 'ti ti-category') }}

@@ -490,6 +490,14 @@ msgstr "Monter"
 msgid "Move down"
 msgstr "Descendre"
 
+#: inc/category.class.php
+msgid "The form has not been received completely, nothing has been saved"
+msgstr "Le formulaire n'a pas été reçu en entier, rien n'a été enregistré"
+
+#: inc/api.class.php
+msgid "several reservations match, nothing has been changed"
+msgstr "plusieurs réservations correspondent, rien n'a été modifié"
+
 #~ msgid "Drag and drop items on a custom category :"
 #~ msgstr "Glisser et déposer les objets dans une catégorie personnalisée"
 

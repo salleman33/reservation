@@ -256,6 +256,10 @@ class PluginReservationApi extends APIRest
         if ($reservations === []) {
             $this->messageNotfoundError();
         }
+        // a reservation can end at the very moment when the next one begins
+        if (count($reservations) > 1) {
+            $this->returnError(__('several reservations match, nothing has been changed', 'reservation'), 409, 'ERROR_MULTIPLE_RESERVATIONS');
+        }
 
         $id = $reservations[0]['reservations_id'];
         try {

@@ -290,6 +290,16 @@ class PluginReservationCategory extends CommonDBTM
     {
         global $DB;
 
+        $items = json_decode($POST['categoryItems'] ?? '', true);
+        if (!is_array($items['selected'] ?? null) || !is_array($items['removed'] ?? null)) {
+            Session::addMessageAfterRedirect(
+                __s('The form has not been received completely, nothing has been saved', 'reservation'),
+                false,
+                ERROR
+            );
+            return;
+        }
+
         if (!$this->getFromDBByCrit(['name' => $POST['configCategoryItems']])) {
             Session::addMessageAfterRedirect(
                 __s('This category does not exist anymore, nothing has been saved', 'reservation'),
@@ -299,20 +309,10 @@ class PluginReservationCategory extends CommonDBTM
             return;
         }
 
-        $selected_items = [];
-        foreach (array_keys($POST) as $key) {
-            if (preg_match('/^option_selectedItems_([0-9]+)$/', $key, $match)) {
-                $selected_items[] = (int) $match[1];
-            }
-        }
-        $previous_items = array_map('intval', $POST['previous_items'] ?? []);
-
-        $items_table = PluginReservationCategory_Item::getTable();
-
-        $removed_items = array_diff($previous_items, $selected_items);
+        $removed_items = array_map('intval', $items['removed']);
         if ($removed_items !== []) {
             $DB->delete(
-                $items_table,
+                PluginReservationCategory_Item::getTable(),
                 [
                     'categories_id' => $this->getID(),
                     'reservationitems_id' => $removed_items,
@@ -321,20 +321,8 @@ class PluginReservationCategory extends CommonDBTM
         }
 
         $has_conflict = false;
-        foreach ($selected_items as $index => $reservationitems_id) {
-            $item = new PluginReservationCategory_Item();
-            if (!$item->getFromDBByCrit(['reservationitems_id' => $reservationitems_id])) {
-                $DB->insert(
-                    $items_table,
-                    [
-                        'categories_id' => $this->getID(),
-                        'reservationitems_id' => $reservationitems_id,
-                        'priority' => $index + 1,
-                    ]
-                );
-            } elseif ($item->fields['categories_id'] == $this->getID()) {
-                $DB->update($items_table, ['priority' => $index + 1], ['id' => $item->getID()]);
-            } else {
+        foreach (array_values($items['selected']) as $index => $reservationitems_id) {
+            if (!$this->assignItem((int) $reservationitems_id, $index + 1)) {
                 $has_conflict = true;
             }
         }
@@ -346,5 +334,49 @@ class PluginReservationCategory extends CommonDBTM
                 WARNING
             );
         }
+    }
+
+    /**
+     * Assign an item to this category, or update its priority if it is already in it
+     *
+     * @return bool false if the item belongs to another category
+     */
+    private function assignItem(int $reservationitems_id, int $priority): bool
+    {
+        global $DB;
+
+        $table = PluginReservationCategory_Item::getTable();
+        $item = new PluginReservationCategory_Item();
+        $criteria = ['reservationitems_id' => $reservationitems_id];
+
+        if (!$item->getFromDBByCrit($criteria)) {
+            try {
+                $DB->insert($table, $criteria + ['categories_id' => $this->getID(), 'priority' => $priority]);
+                return true;
+            } catch (RuntimeException $e) {
+                // an item has only one category (unique key): another user may just have assigned it
+                if (!$item->getFromDBByCrit($criteria)) {
+                    throw $e;
+                }
+            }
+        }
+
+        $categories_id = $item->fields['categories_id'];
+        if ($categories_id != $this->getID()) {
+            $category = new self();
+            if ($category->getFromDB($categories_id) && $category->fields['name'] !== 'zzpluginnotcategorized') {
+                return false;
+            }
+            // the item is shown as available: its category has been deleted, or means "no category"
+        }
+
+        $DB->update(
+            $table,
+            ['categories_id' => $this->getID(), 'priority' => $priority],
+            ['id' => $item->getID(), 'categories_id' => $categories_id]
+        );
+
+        // false if another user took the item just before the update
+        return $item->getFromDBByCrit($criteria + ['categories_id' => $this->getID()]);
     }
 }

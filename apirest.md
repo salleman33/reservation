@@ -42,6 +42,7 @@ The HTTP codes are:
 * 401 (Unauthorized): invalid credentials or session token.
 * 403 (Forbidden): the user does not have the needed rights.
 * 404 (Not Found): no matching reservation or item.
+* 409 (Conflict): several reservations of the item match a checkout, which happens when one ends at the very moment when the next one begins. Nothing is changed.
 
 ## Init Session
 
