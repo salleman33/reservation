@@ -61,6 +61,60 @@ $(document).on('change', '.allowMultipleEditCheckbox', function () {
 
 $(document).on('keydown', '#newCategoryTitle', createCategoryEnter);
 
+// Available hardware: selection of the items
+$(document).on('change', '.reservation-available-item input', function () {
+   updateAvailableItems(this.closest('.reservation-available'));
+});
+
+$(document).on('change', '.reservation-select-all', function () {
+   // only the items which are shown by the search
+   this.closest('[data-reservation-category]')
+      .querySelectorAll('.reservation-available-item:not(.d-none) input')
+      .forEach((input) => {
+         input.checked = this.checked;
+      });
+   updateAvailableItems(this.closest('.reservation-available'));
+});
+
+$(document).on('input', '.reservation-available-search input', function () {
+   updateAvailableItems(this.closest('.reservation-available'));
+});
+
+/**
+ * Apply the search, then update the "select all" checkboxes, the number of selected items and the button
+ */
+function updateAvailableItems(container) {
+   const normalize = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+   const search = normalize(container.querySelector('.reservation-available-search input').value.trim());
+
+   let has_result = false;
+   container.querySelectorAll('[data-reservation-category]').forEach((category) => {
+      const in_title = normalize(category.querySelector('.card-title').textContent).includes(search);
+      const items = Array.from(category.querySelectorAll('.reservation-available-item'));
+      items.forEach((item) => {
+         // the selected items stay visible, because they are sent with the form
+         const visible = in_title
+            || item.querySelector('input').checked
+            || normalize(item.querySelector('.reservation-available-text').textContent).includes(search);
+         item.classList.toggle('d-none', !visible);
+      });
+
+      const shown = items.filter((item) => !item.classList.contains('d-none'));
+      const checked = shown.filter((item) => item.querySelector('input').checked);
+      category.classList.toggle('d-none', shown.length === 0);
+      has_result = has_result || shown.length > 0;
+
+      const select_all = category.querySelector('.reservation-select-all');
+      select_all.checked = shown.length > 0 && checked.length === shown.length;
+      select_all.indeterminate = checked.length > 0 && checked.length < shown.length;
+   });
+   container.querySelector('.reservation-available-no-result').classList.toggle('d-none', has_result);
+
+   const count = container.querySelectorAll('.reservation-available-item input:checked').length;
+   container.querySelector('.reservation-selected-count').textContent = count;
+   container.querySelector('button[type="submit"]').disabled = count === 0;
+}
+
 function createCategoryEnter(event) {
    if (event.key === 'Enter') {
       // do not submit the form

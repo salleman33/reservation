@@ -610,3 +610,11 @@ msgstr "plusieurs réservations correspondent, rien n'a été modifié"
 
 #~ msgid "Expected return time was : %1$s"
 #~ msgstr "Date de retour attendue : %1$s"
+
+#: templates/available_items.html.twig
+msgid "No hardware available for this period"
+msgstr "Aucun matériel disponible sur cette période"
+
+#: templates/available_items.html.twig
+msgid "Show calendar"
+msgstr "Voir le calendrier"

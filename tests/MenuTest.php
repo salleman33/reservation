@@ -91,6 +91,32 @@ final class MenuTest extends ReservationTestCase
         $this->assertStringNotContainsString('reserved<', $tab);
     }
 
+    public function testAvailableHardwareCanBeSelected(): void
+    {
+        $this->selectPeriod('+1 hour', '+2 hours');
+        $id = $this->createReservableComputer('<b>pc</b>');
+
+        $tab = $this->getTab(2);
+        // read by front/reservation.form.php of GLPI
+        $this->assertStringContainsString('name="item[' . $id . ']" value="' . $id . '"', $tab);
+        $this->assertStringContainsString('name="begin" value="' . $this->date('+1 hour') . '"', $tab);
+        $this->assertStringContainsString('name="end" value="' . $this->date('+2 hours') . '"', $tab);
+        $this->assertStringContainsString('front/reservation.php?reservationitems_id=' . $id . '"', $tab);
+        $this->assertStringNotContainsString('<b>pc</b>', $tab);
+    }
+
+    public function testNoAvailableHardware(): void
+    {
+        global $DB;
+
+        $DB->update(ReservationItem::getTable(), ['is_active' => 0], ['is_active' => 1]);
+        $this->selectPeriod('+1 hour', '+2 hours');
+
+        $tab = $this->getTab(2);
+        $this->assertStringContainsString('No hardware available for this period', $tab);
+        $this->assertStringNotContainsString('<form', $tab);
+    }
+
     public function testTooltipShowsTheChosenFields(): void
     {
         foreach (['tooltip', 'comment', 'location', 'serial', 'inventory', 'group', 'man_model', 'status'] as $option) {
