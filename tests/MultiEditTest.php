@@ -36,6 +36,8 @@ final class MultiEditTest extends ReservationTestCase
         foreach ($ids as $id) {
             $this->assertStringContainsString("name=\"resa_ids[$id]\"", $form);
         }
+        // the Enter key uses the first button of the form: it must not delete the reservations
+        $this->assertLessThan(strpos($form, 'name="purge"'), strpos($form, 'name="update"'));
     }
 
     public function testReservationsMustHaveTheSamePeriod(): void

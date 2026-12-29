@@ -74,6 +74,20 @@ final class MenuTest extends ReservationTestCase
         $this->assertStringContainsString('name="switch_item_to_reservation" value="' . $id . '"', $tab);
     }
 
+    public function testCommentsAreShownAsRichText(): void
+    {
+        $this->selectPeriod('now', '+1 day');
+        $reservation = $this->createReservation($this->createReservableComputer('pc'), '+1 hour', '+2 hours');
+        $this->assertTrue($reservation->update([
+            'id' => $reservation->getID(),
+            'comment' => '<p>for <strong>training</strong></p><script>alert(1)</script>',
+        ]));
+
+        $tab = $this->getTab(1);
+        $this->assertStringContainsString('<strong>training</strong>', $tab);
+        $this->assertStringNotContainsString('alert(1)', $tab);
+    }
+
     public function testNoReservation(): void
     {
         $this->selectPeriod('+100 days', '+101 days');

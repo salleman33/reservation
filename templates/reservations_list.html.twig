@@ -137,7 +137,7 @@
                                 {% if reservation.first_of_period %}
                                     <td rowspan="{{ reservation.period_size }}">{{ _self.datetime(reservation.begin) }}</td>
                                     <td rowspan="{{ reservation.period_size }}">{{ _self.datetime(reservation.end) }}</td>
-                                    <td rowspan="{{ reservation.period_size }}" class="text-secondary text-break">{{ reservation.comment|nl2br }}</td>
+                                    <td rowspan="{{ reservation.period_size }}" class="reservation-comment text-secondary text-break">{{ reservation.comment|safe_html }}</td>
                                     <td rowspan="{{ reservation.period_size }}">
                                         <div class="d-flex flex-column align-items-start gap-1">
                                             {% if reservation.is_leaving %}

@@ -49,7 +49,7 @@
                                             <div class="small text-secondary"><i class="ti ti-stack me-1" aria-hidden="true"></i>{{ item.entity }}</div>
                                         {% endif %}
                                         {% if item.comment %}
-                                            <div class="small text-secondary text-break">{{ item.comment|nl2br }}</div>
+                                            <div class="reservation-comment small text-secondary text-break">{{ item.comment|safe_html }}</div>
                                         {% endif %}
                                     </div>
                                     {% if item.tooltip is not null %}

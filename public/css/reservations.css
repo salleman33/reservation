@@ -26,3 +26,17 @@
 .reservation-item-form {
     width: 18rem;
 }
+
+/* the comments are rich text, in paragraphs */
+.reservation-comment p {
+    margin-bottom: 0.25rem;
+}
+
+.reservation-comment p:last-child {
+    margin-bottom: 0;
+}
+
+/* page which edits several reservations */
+.reservation-multiedit {
+    max-width: 60rem;
+}
