@@ -75,6 +75,8 @@ function plugin_version_reservation()
         'version' => PLUGIN_RESERVATION_VERSION,
         'author' => 'Sylvain Allemand',
         'license' => 'GLPv3',
+        // no inline script nor event handler: GLPI (12.0.4 and later) can keep its Content-Security-Policy
+        'csp_compliant' => true,
         'homepage' => 'https://github.com/salleman33/reservation',
         'requirements' => [
             'glpi' => [

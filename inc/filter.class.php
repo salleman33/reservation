@@ -72,12 +72,14 @@ class PluginReservationFilter
         }
 
         $ids = [];
-        foreach ($DB->request([
-            'SELECT' => 'items_id',
-            'FROM' => 'glpi_plugin_reservation_filterdefaults',
-            'WHERE' => ['filter_name' => $field],
-            'ORDERBY' => 'items_id',
-        ]) as $row) {
+        foreach (
+            $DB->request([
+                'SELECT' => 'items_id',
+                'FROM' => 'glpi_plugin_reservation_filterdefaults',
+                'WHERE' => ['filter_name' => $field],
+                'ORDERBY' => 'items_id',
+            ]) as $row
+        ) {
             $ids[] = (int) $row['items_id'];
         }
         return $ids;
@@ -135,15 +137,17 @@ class PluginReservationFilter
                 $ids = self::normalizeIds($expanded);
             }
             if ($field === 'groups_id' && $item instanceof AssignableItemInterface) {
-                $matching = ["$table.id" => new QuerySubQuery([
-                    'SELECT' => 'items_id',
-                    'FROM' => Group_Item::getTable(),
-                    'WHERE' => [
-                        'itemtype' => $item::class,
-                        'type' => Group_Item::GROUP_TYPE_NORMAL,
-                        'groups_id' => $ids,
-                    ],
-                ])];
+                $matching = [
+                    "$table.id" => new QuerySubQuery([
+                        'SELECT' => 'items_id',
+                        'FROM' => Group_Item::getTable(),
+                        'WHERE' => [
+                            'itemtype' => $item::class,
+                            'type' => Group_Item::GROUP_TYPE_NORMAL,
+                            'groups_id' => $ids,
+                        ],
+                    ]),
+                ];
                 if ($include_unset) {
                     $assigned = new QuerySubQuery([
                         'SELECT' => 'items_id',

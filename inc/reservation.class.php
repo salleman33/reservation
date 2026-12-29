@@ -1,7 +1,7 @@
 <?php
 
-use Glpi\Event;
 use Glpi\DBAL\QueryExpression;
+use Glpi\Event;
 
 if (!defined('GLPI_ROOT')) {
     die("Sorry. You can't access directly to this file");
@@ -60,15 +60,15 @@ class PluginReservationReservation extends CommonDBTM
 
         $criteria = [
             'FROM'   => [
-                $reservation_table
+                $reservation_table,
             ],
             'INNER JOIN' => [
                 $plugin_table => [
                     'ON' => [
                         $plugin_table => "reservations_id",
-                        $reservation_table => "id"   
-                    ]
-                ]
+                        $reservation_table => "id",
+                    ],
+                ],
             ],
         ];
         foreach ($filters as $filter) {
@@ -214,7 +214,7 @@ class PluginReservationReservation extends CommonDBTM
             ],
             [
                 'reservations_id' => intval($reservation_id),
-            ]
+            ],
         );
 
         Event::log(
@@ -225,8 +225,8 @@ class PluginReservationReservation extends CommonDBTM
             sprintf(
                 __('%1$s sends email for the reservation %2$s'),
                 $_SESSION["glpiname"],
-                $reservation_id
-            )
+                $reservation_id,
+            ),
         );
         Toolbox::logInFile('reservations_plugin', "sendMail : " . $reservation_id . "\n", $force = false);
         return true;
@@ -248,7 +248,7 @@ class PluginReservationReservation extends CommonDBTM
             ],
             [
                 'reservations_id' => intval($reservation_id),
-            ]
+            ],
         );
 
         $DB->update(
@@ -258,7 +258,7 @@ class PluginReservationReservation extends CommonDBTM
             ],
             [
                 'id' => intval($reservation_id),
-            ]
+            ],
         );
 
         Event::log(
@@ -269,8 +269,8 @@ class PluginReservationReservation extends CommonDBTM
             sprintf(
                 __('%1$s marks the reservation %2$s as returned'),
                 $_SESSION["glpiname"],
-                $reservation_id
-            )
+                $reservation_id,
+            ),
         );
         Toolbox::logInFile('reservations_plugin', "checkoutReservation : " . $reservation_id . "\n", $force = false);
         return true;
@@ -304,7 +304,7 @@ class PluginReservationReservation extends CommonDBTM
                 ],
                 [
                     'reservations_id' => intval($reservation_id),
-                ]
+                ],
             );
 
             Event::log(
@@ -315,8 +315,8 @@ class PluginReservationReservation extends CommonDBTM
                 sprintf(
                     __('%1$s marks the reservation %2$s as gone'),
                     $_SESSION["glpiname"],
-                    $reservation_id
-                )
+                    $reservation_id,
+                ),
             );
             Toolbox::logInFile('reservations_plugin', "checkinReservation : " . $reservation_id . "\n", $force = false);
             NotificationEvent::raiseEvent('plugin_reservation_checkin', $resa);
@@ -355,8 +355,8 @@ class PluginReservationReservation extends CommonDBTM
                     __('%1$s adds the reservation %2$s for item %3$s'),
                     $_SESSION["glpiname"],
                     $newID,
-                    $item_id
-                )
+                    $item_id,
+                ),
             );
             Toolbox::logInFile('reservations_plugin', "addItemToResa : " . $item_id . " => " . $reservation_id . "\n", $force = false);
             return true;
@@ -390,8 +390,8 @@ class PluginReservationReservation extends CommonDBTM
                     __('%1$s switchs the reservation %2$s with item %3$s'),
                     $_SESSION["glpiname"],
                     $reservation_id,
-                    $item_id
-                )
+                    $item_id,
+                ),
             );
             Toolbox::logInFile('reservations_plugin', "switchItemToResa : " . $item_id . " <=> " . $reservation_id . "\n", $force = false);
             return true;

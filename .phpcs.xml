@@ -4,6 +4,7 @@
     <file>hook.php</file>
     <file>inc</file>
     <file>front</file>
+    <file>tests</file>
     <exclude-pattern>/.git/</exclude-pattern>
     <exclude-pattern type="relative">^tools/</exclude-pattern>
     <exclude-pattern type="relative">^vendor/</exclude-pattern>
@@ -15,6 +16,9 @@
     <arg name="extensions" value="php" />
 
     <rule ref="PSR12">
+        <!-- GLPI finds the classes of inc/ by their name: PluginReservationXxx, without namespace -->
+        <exclude name="PSR1.Classes.ClassDeclaration.MissingNamespace"/>
+        <exclude name="Squiz.Classes.ValidClassName.NotPascalCase"/>
     </rule>
 
     <rule ref="Generic.Arrays.ArrayIndent"></rule>

@@ -317,7 +317,7 @@ class PluginReservationApi extends APIRest
 
         return array_values(array_filter(
             $reservations,
-            fn(array $reservation): bool => $this->canAccessItem((int) $reservation['reservationitems_id'])
+            fn(array $reservation): bool => $this->canAccessItem((int) $reservation['reservationitems_id']),
         ));
     }
 

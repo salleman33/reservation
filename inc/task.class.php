@@ -102,8 +102,8 @@ class PluginReservationTask extends CommonDBTM
                     sprintf(
                         __('Deleting reservation (check in) : %1$s on item %2$s', 'reservation'),
                         $reservation->fields['id'],
-                        $item->fields['name']
-                    )
+                        $item->fields['name'],
+                    ),
                 );
                 $reservation->delete(['id' => $reservation->fields['id']]);
             }
@@ -206,8 +206,8 @@ class PluginReservationTask extends CommonDBTM
                             $item->fields['name'],
                             $formatName,
                             date("d-m-Y \à H:i:s", strtotime($conflict['begin'])),
-                            date("d-m-Y \à H:i:s", strtotime($conflict['end']))
-                        )
+                            date("d-m-Y \à H:i:s", strtotime($conflict['end'])),
+                        ),
                     );
                 }
                 $PluginReservationConfig = new PluginReservationConfig();
@@ -231,8 +231,7 @@ class PluginReservationTask extends CommonDBTM
                         $query = "UPDATE `glpi_reservations`
                         SET `begin` = '" . $end . "'
                         WHERE `id`='" . $conflict_reservation->fields["id"] . "'";
-                        $DB->doQuery($query) or
-                        die("error on 'update' into checkReservations conflict to delay start of a reservation : " . $DB->error());
+                        $DB->doQuery($query);
                         $task->log(sprintf(__('Delaying reservation %1$s on item %2$s', 'reservation'), $conflict_reservation->fields['id'], $item->fields['name']));
                         break;
                 }

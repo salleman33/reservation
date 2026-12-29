@@ -11,7 +11,7 @@
  #
  # toggle_id : bloc affiché seulement quand l'interrupteur est activé
  #}
-{% macro switch(name, checked, label, toggle_id='', class='mb-3') %}
+{% macro switch(name, checked, label, toggle_id = '', class = 'mb-3') %}
     <div class="form-check form-switch {{ class }}">
         <input type="hidden" name="{{ name }}" value="0">
         <input type="checkbox" class="form-check-input" id="reservation_{{ name }}" name="{{ name }}" value="1"
@@ -22,7 +22,7 @@
 {% endmacro %}
 
 {# choices : liste de {value, label} ; hint : aide affichée sous le champ, en HTML #}
-{% macro select(name, value, choices, label, hint='') %}
+{% macro select(name, value, choices, label, hint = '') %}
     <div class="mb-3">
         <label class="form-label" for="reservation_{{ name }}">{{ label }}</label>
         <select class="form-select" id="reservation_{{ name }}" name="{{ name }}">
@@ -70,14 +70,14 @@
 {% endmacro %}
 
 {# Ligne d'une catégorie personnalisée, clonée par createCategory() pour une nouvelle catégorie #}
-{% macro category_row(category='') %}
+{% macro category_row(category = '') %}
     <li class="list-group-item d-flex align-items-center gap-2 py-2" data-category="{{ category }}">
         <span class="category-name me-auto text-break">{{ category }}</span>
         <input type="hidden" name="{{ category is empty ? '' : 'category_' ~ category }}" value="{{ category }}">
-        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="configCategory(this)">
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-reservation-action="configCategory">
             <i class="ti ti-settings me-1" aria-hidden="true"></i>{{ _x('button', 'Configure', 'reservation') }}
         </button>
-        <button type="button" class="btn btn-sm btn-icon btn-ghost-danger" onclick="deleteCategory(this)" title="{{ _x('button', 'Delete') }}" aria-label="{{ _x('button', 'Delete') }}">
+        <button type="button" class="btn btn-sm btn-icon btn-ghost-danger" data-reservation-action="deleteCategory" title="{{ _x('button', 'Delete') }}" aria-label="{{ _x('button', 'Delete') }}">
             <i class="ti ti-trash" aria-hidden="true"></i>
         </button>
     </li>

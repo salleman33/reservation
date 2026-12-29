@@ -109,8 +109,8 @@ Es bringt auch einige vereinfachte Aktionen auf Buchungen wie :
     </langs>
     <license>GPLv3</license>
     <screenshots>
-        <screenshot>https://github.com/salleman33/reservation/raw/master/pics/screenshot_all.png</screenshot>
-        <screenshot>https://github.com/salleman33/reservation/raw/master/pics/screenshot_b2.png</screenshot>
+        <screenshot>https://github.com/salleman33/reservation/raw/master/public/pics/screenshot_all.png</screenshot>
+        <screenshot>https://github.com/salleman33/reservation/raw/master/public/pics/screenshot_b2.png</screenshot>
     </screenshots>
     <tags>
         <cs>

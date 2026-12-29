@@ -3,24 +3,49 @@
     "description": "Plugin Reservation pour GLPI",
     "require-dev": {
         "squizlabs/php_codesniffer": "^4.0",
-        "friendsoftwig/twigcs": "^6.0",
         "friendsofphp/php-cs-fixer": "^3.92",
-        "glpi-project/phpstan-glpi": "^1.1",
         "glpi-project/tools": "^0.8.3",
-        "php-parallel-lint/php-parallel-lint": "^1.4",
-        "phpstan/phpstan": "^2.1",
-        "phpstan/phpstan-deprecation-rules": "^2.0",
-        "phpunit/phpunit": "^11.5"
+        "php-parallel-lint/php-parallel-lint": "^1.4"
+    },
+    "autoload": {
+        "psr-4": {
+            "GlpiPlugin\\Reservation\\": "src/"
+        }
     },
     "require": {
-        "php": "^8.3"
+        "php": ">=8.2"
+    },
+    "config": {
+        "optimize-autoloader": true,
+        "platform": {
+            "php": "8.2.99"
+        },
+        "sort-packages": true,
+        "allow-plugins": {
+            "phpdocumentor/shim": true
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "GlpiPlugin\\Reservation\\Tests\\": "tests/"
+        }
     },
     "scripts": {
         "lint": "parallel-lint --show-deprecated --colors --exclude ./vendor/ .",
         "phpcs": "phpcs",
         "phpcs-check" : "php-cs-fixer check --show-progress=dots --verbose --diff",
-        "phpcs-fix" : "php-cs-fixer check --show-progress=dots --verbose --diff",
-        "twigcs" : "twigcs ./templates/"
+        "phpcs-fix" : "php-cs-fixer fix --show-progress=dots --verbose --diff",
+        "twigcs" : "../../vendor/bin/twigcs",
+        "test-stan": "../../vendor/bin/phpstan analyze --memory-limit=2G",
+        "test-unit": "../../vendor/bin/phpunit --colors=always",
+        "test-lint": "phpcs",
+        "test-twig": "../../vendor/bin/twigcs",
+        "clean": "phpcbf",
+        "test": [
+            "@test-lint",
+            "@test-stan",
+            "@test-unit"
+        ]
     },
     "authors": [
         {

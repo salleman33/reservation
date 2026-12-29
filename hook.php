@@ -60,7 +60,7 @@ function plugin_reservation_install()
             'glpi_plugin_reservation_reservations',
             'checkindate',
             'datetime',
-            ['null' => true]
+            ['null' => true],
         );
     }
 
@@ -143,7 +143,7 @@ function plugin_reservation_install()
             'PluginReservationTask',
             'checkReservations',
             $CFG_GLPI['time_step'] * MINUTE_TIMESTAMP,
-            ['param' => 24, 'mode' => 2, 'logs_lifetime' => 10]
+            ['param' => 24, 'mode' => 2, 'logs_lifetime' => 10],
         );
     }
 
@@ -152,7 +152,7 @@ function plugin_reservation_install()
             'PluginReservationTask',
             'sendMailLateReservations',
             DAY_TIMESTAMP,
-            ['hourmin' => 23, 'hourmax' => 24, 'mode' => 2, 'logs_lifetime' => 30, 'state' => 0]
+            ['hourmin' => 23, 'hourmax' => 24, 'mode' => 2, 'logs_lifetime' => 30, 'state' => 0],
         );
     }
 
@@ -246,7 +246,7 @@ function plugin_item_update_reservation($reservation)
             ],
             [
                 'reservations_id' => $reservation->fields["id"],
-            ]
+            ],
         );
     } else {
         $DB->update(
@@ -256,7 +256,7 @@ function plugin_item_update_reservation($reservation)
             ],
             [
                 'reservations_id' => $reservation->fields["id"],
-            ]
+            ],
         );
     }
     Toolbox::logInFile('reservations_plugin', "plugin_item_update_reservation : " . json_encode($reservation) . "\n", $force = false);
@@ -275,6 +275,6 @@ function plugin_item_purge_reservation($reservation)
         'glpi_plugin_reservation_reservations',
         [
             'reservations_id' => $reservation->fields["id"],
-        ]
+        ],
     );
 }

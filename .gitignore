@@ -7,3 +7,5 @@ composer.lock
 reservation.tar
 reservation.zip
 locales/*.po~
+.phpunit.cache/
+/var/

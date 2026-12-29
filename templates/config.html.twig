@@ -32,8 +32,7 @@
                     {{ macros.select('extension_time', config.extension_time,
                         [{value: 'default', label: __('Default', 'reservation')}]|merge(hours),
                         __('Duration added (in hour) to reservations expiring and not checkout', 'reservation'),
-                        __('By defaut, use value of <b>step for the hours</b> defined in <I>General Setup > Assistance</I>', 'reservation')
-                    ) }}
+                        __('By defaut, use value of <b>step for the hours</b> defined in <I>General Setup > Assistance</I>', 'reservation')) }}
                     {{ macros.select('mode_auto', config.mode_auto ? 1 : 0, [
                         {value: 1, label: __('Automatic', 'reservation')},
                         {value: 0, label: __('Manual', 'reservation')}
@@ -89,8 +88,8 @@
                         <div class="mb-3">
                             <label class="form-label" for="newCategoryTitle">{{ __('New category', 'reservation') }}</label>
                             <div class="input-group has-validation">
-                                <input type="text" class="form-control" id="newCategoryTitle" onkeydown="createCategoryEnter(event)" aria-describedby="newCategoryError">
-                                <button type="button" class="btn btn-outline-secondary" onclick="createCategory()">
+                                <input type="text" class="form-control" id="newCategoryTitle" aria-describedby="newCategoryError">
+                                <button type="button" class="btn btn-outline-secondary" data-reservation-action="createCategory">
                                     <i class="ti ti-plus me-1" aria-hidden="true"></i>{{ _x('button', 'Add') }}
                                 </button>
                                 <div class="invalid-feedback" id="newCategoryError">{{ __('Use only letters and digits, and a name that is not in the list yet', 'reservation') }}</div>
