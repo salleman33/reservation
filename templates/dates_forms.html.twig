@@ -29,7 +29,7 @@
                             maybeempty: false
                         }) }}
 
-                        {{ fields.dropdownArrayField('reservation_types', _post['reservation_types'], reservation_types, __('Item type'), {
+                        {{ fields.dropdownArrayField('reservation_types', _post['reservation_types'] ?? null, reservation_types, __('Item type'), {
                             display_emptychoice: true
                         }) }}
 
