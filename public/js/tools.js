@@ -1,14 +1,3 @@
-function afficher_cacher(id) {
-   if (document.getElementById(id).style.display == 'none') {
-      document.getElementById(id).style.display = 'inline';
-      document.getElementById('bouton_' + id).style.display = 'none';
-   } else {
-      document.getElementById(id).style.display = 'none';
-      document.getElementById('bouton_' + id).style.display = '';
-   }
-   return true;
-}
-
 // Show the options which depend on a switch, or on a given value of a select, of the configuration page
 $(document).on('change', '[data-reservation-toggle]', function () {
    const visible = this.type === 'checkbox' ? this.checked : this.value === this.dataset.reservationToggleValue;
@@ -34,11 +23,11 @@ $(document).on('submit', '#formPluginReservationConfigs', function () {
  * The templates name the action in data-reservation-action, and its parameters in other data attributes.
  */
 const reservationActions = {
-   toggleItemForm: (element) => afficher_cacher(element.dataset.reservationTarget),
+   closeItemForm: (element) => closeItemForm(element),
    makeAChange: (element) => makeAChange(element.dataset.reservationUrl),
-   checkin: (element) => checkin(element.dataset.reservationId),
-   checkout: (element) => checkout(element.dataset.reservationId),
-   mailuser: (element) => mailuser(element.dataset.reservationId),
+   checkin: (element) => sendReservationAction(element, 'checkin'),
+   checkout: (element) => sendReservationAction(element, 'checkout'),
+   mailuser: (element) => sendReservationAction(element, 'mailuser'),
    createCategory: () => createCategory(),
    configCategory: (element) => configCategory(element),
    deleteCategory: (element) => deleteCategory(element),
@@ -263,44 +252,37 @@ function onClickAllowMultipleEditCheckbox(checkbox) {
 }
 
 
-function checkin(resa_id) {
-   $.ajax({
-      type: "GET",
-      url: window.location.origin + window.location.pathname+'/../query.php',
-      data: "checkin="+resa_id,
-      success: function() {
-         document.getElementById('checkin'+resa_id).innerHTML = "checked in !";
-      },
-      error: function() {
-         document.getElementById('checkin'+resa_id).innerHTML = "error...";
-      }
-   });
+// Hide the form which adds or replaces an item
+function closeItemForm(button) {
+   const toggle = button.closest('.dropdown').querySelector('[data-bs-toggle="dropdown"]');
+   bootstrap.Dropdown.getOrCreateInstance(toggle).hide();
 }
 
-function checkout(resa_id) {
+/**
+ * Checkin, checkout, or send an e-mail for a reservation
+ */
+function sendReservationAction(button, action) {
+   const id = button.dataset.reservationId;
+   button.disabled = true;
    $.ajax({
       type: "GET",
       url: window.location.origin + window.location.pathname+'/../query.php',
-      data: "checkout="+resa_id,
+      data: {[action]: id},
       success: function() {
-         document.getElementById('checkout'+resa_id).innerHTML = "checked out !";
+         // the same reservation can be shown in several tabs
+         document.querySelectorAll(`[data-reservation-cell="${action}-${id}"]`).forEach((cell) => {
+            const icon = document.createElement('i');
+            icon.className = 'ti ti-check me-1';
+            icon.setAttribute('aria-hidden', 'true');
+            const done = document.createElement('span');
+            done.className = 'text-success';
+            done.append(icon, button.dataset.reservationDone);
+            cell.replaceChildren(done);
+         });
       },
       error: function() {
-         document.getElementById('checkout'+resa_id).innerHTML = "error...";
-      }
-   });
-}
-
-function mailuser(resa_id) {
-   $.ajax({
-      type: "GET",
-      url: window.location.origin + window.location.pathname+'/../query.php',
-      data: "mailuser="+resa_id,
-      success: function() {
-         document.getElementById('mailed'+resa_id).innerHTML = "mail sent";
-      },
-      error: function() {
-         document.getElementById('mailed'+resa_id).innerHTML = "error...";
+         button.disabled = false;
+         glpi_toast_error(__('An error occurred'));
       }
    });
 }

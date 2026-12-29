@@ -55,6 +55,31 @@ final class MenuTest extends ReservationTestCase
         $this->assertStringContainsString('<td class="showIfMultiEditEnabled" rowspan="3">', $tab);
     }
 
+    public function testStateAndActionsOfTheReservations(): void
+    {
+        $this->setConfig('checkin', '1');
+        $this->selectPeriod('now', '+1 day');
+        $this->createReservation($this->createReservableComputer('late'), '-3 hours', '-1 hour');
+        $id = $this->createReservation($this->createReservableComputer('current'), '-1 hour', '+2 hours')->getID();
+        $this->selectPeriod('-1 day', '+1 day');
+
+        $tab = $this->getTab(1);
+        $this->assertSame(1, substr_count($tab, 'reservation-late'));
+        foreach (['checkin', 'checkout'] as $action) {
+            // the cell is updated by sendReservationAction() in tools.js
+            $this->assertStringContainsString('data-reservation-cell="' . $action . '-' . $id . '"', $tab);
+            $this->assertStringContainsString('data-reservation-action="' . $action . '" data-reservation-id="' . $id . '"', $tab);
+        }
+        $this->assertStringContainsString('name="add_item_to_reservation" value="' . $id . '"', $tab);
+        $this->assertStringContainsString('name="switch_item_to_reservation" value="' . $id . '"', $tab);
+    }
+
+    public function testNoReservation(): void
+    {
+        $this->selectPeriod('+100 days', '+101 days');
+        $this->assertStringContainsString('No reservation for this period', $this->getTab(1));
+    }
+
     public function testReservationOfADeletedItemIsNotShown(): void
     {
         global $DB;

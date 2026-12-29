@@ -618,3 +618,43 @@ msgstr "Aucun matériel disponible sur cette période"
 #: templates/available_items.html.twig
 msgid "Show calendar"
 msgstr "Voir le calendrier"
+
+#: templates/reservations_list.html.twig
+msgid "Acknowledge"
+msgstr "Acquitter"
+
+#: templates/reservations_list.html.twig
+msgid "Acknowledged"
+msgstr "Acquitté"
+
+#: templates/reservations_list.html.twig
+msgid "Departure"
+msgstr "Départ"
+
+#: templates/reservations_list.html.twig
+msgid "Return"
+msgstr "Retour"
+
+#: templates/reservations_list.html.twig
+msgid "No reservation for this period"
+msgstr "Aucune réservation sur cette période"
+
+#: templates/reservations_list.html.twig
+msgid "Upcoming"
+msgstr "À venir"
+
+#: templates/reservations_list.html.twig
+msgid "E-mail sent"
+msgstr "Email envoyé"
+
+#: templates/dates_forms.html.twig
+msgid "Period and filters"
+msgstr "Période et filtres"
+
+#: templates/dates_forms.html.twig
+msgid "Previous day"
+msgstr "Jour précédent"
+
+#: templates/dates_forms.html.twig
+msgid "Next day"
+msgstr "Jour suivant"
