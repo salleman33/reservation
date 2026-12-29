@@ -39,6 +39,21 @@ class PluginReservationConfig extends CommonDBTM
     }
 
     /**
+     * Save the way late reservations e-mails are sent, and enable or disable the automatic action accordingly
+     *
+     * @param mixed $value 1 for automatic, 0 for manual, nothing is changed for any other value
+     */
+    public function setMailMode(mixed $value): void
+    {
+        $mode = is_scalar($value) ? (string) $value : '';
+        if (!in_array($mode, ['0', '1'], true)) {
+            return;
+        }
+        $this->setMailAutomaticAction((int) $mode);
+        $this->setConfigurationValue('mode_auto', $mode);
+    }
+
+    /**
      * @param int $value state of the automatic action which sends the e-mails: 1 to enable it, 0 to disable it
      */
     public function setMailAutomaticAction(int $value = 1): void

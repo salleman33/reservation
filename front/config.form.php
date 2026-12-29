@@ -33,8 +33,7 @@ if ($plugin->isActivated("reservation")) {
     }
 
     if (isset($_POST["mode_auto"])) {
-        $PluginReservationConfig->setMailAutomaticAction(PluginReservationValue::toInt($_POST["mode_auto"]));
-        $PluginReservationConfig->setConfigurationValue("mode_auto", $_POST["mode_auto"]);
+        $PluginReservationConfig->setMailMode($_POST["mode_auto"]);
     }
     if (isset($_POST["extension_time"])) {
         $PluginReservationConfig->setConfigurationValue("extension_time", $_POST["extension_time"]);

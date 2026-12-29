@@ -116,4 +116,17 @@ final class TaskTest extends ReservationTestCase
             $this->assertSame($state, $this->getTask('sendMailLateReservations')->fields['state']);
         }
     }
+
+    public function testMailModeAndAutomaticActionStayInSync(): void
+    {
+        $config = new PluginReservationConfig();
+        foreach (['0', '1'] as $mode) {
+            $config->setMailMode($mode);
+            foreach ([$mode, ['1'], ['0'], [], null, '', '2', 'abc'] as $value) {
+                $config->setMailMode($value);
+                $this->assertSame($mode, PluginReservationConfig::getConfigurationValue('mode_auto'));
+                $this->assertSame((int) $mode, $this->getTask('sendMailLateReservations')->fields['state']);
+            }
+        }
+    }
 }
