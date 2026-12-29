@@ -67,7 +67,7 @@ final class ReservationTest extends ReservationTestCase
 
         $this->assertNotNull($this->getPluginData($reservation)['checkindate'] ?? null);
         $this->assertTrue($reservation->getFromDB($reservation->getID()));
-        $this->assertLessThanOrEqual($this->date('now'), $reservation->fields['begin']);
+        $this->assertLessThanOrEqual(date('Y-m-d H:i:s'), $reservation->fields['begin']);
     }
 
     public function testAutomaticCheckin(): void

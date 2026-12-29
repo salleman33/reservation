@@ -121,6 +121,16 @@ class PluginReservationMultiEdit extends CommonDBTM
                 return false;
             }
 
+            // nothing is purged if the user can't purge all the reservations
+            // can() is not enough: it also accepts users who can only read the reservations of others
+            $is_owner = PluginReservationValue::toInt($resa->fields['users_id']) === Session::getLoginUserID();
+            if (
+                !$resa->can($resa_id, PURGE)
+                || (!$is_owner && !Session::haveRight(Reservation::$rightname, PURGE))
+            ) {
+                return false;
+            }
+
             $reservations[$resa_id] = $resa;
         }
 

@@ -2,8 +2,11 @@
 
 namespace GlpiPlugin\Reservation\Tests;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PluginReservationMultiEdit;
 use Reservation;
+use ReservationItem;
+use Session;
 
 final class MultiEditTest extends ReservationTestCase
 {
@@ -77,6 +80,62 @@ final class MultiEditTest extends ReservationTestCase
     public function testReservationsArePurged(): void
     {
         $ids = $this->createReservations();
+        $this->assertTrue((new PluginReservationMultiEdit())->purgeMultipleItems(['resa_ids' => $ids]));
+        $this->assertCount(0, (new Reservation())->find(['id' => $ids]));
+    }
+
+    /**
+     * @return iterable<string, array{string, int}>
+     */
+    public static function limitedRightsProvider(): iterable
+    {
+        yield 'make a reservation' => ['post-only', ReservationItem::RESERVEANITEM];
+        yield 'read and make a reservation' => ['normal', READ | ReservationItem::RESERVEANITEM];
+    }
+
+    /**
+     * A single reservation of someone else is enough to refuse the whole request
+     */
+    #[DataProvider('limitedRightsProvider')]
+    public function testReservationsOfOthersAreNotPurged(string $login, int $rights): void
+    {
+        $user = getItemByTypeName('User', $login, true);
+        $own = $this->createReservation($this->createReservableComputer('own'), '+1 day', '+2 days', $user)->getID();
+        $others = $this->createReservations();
+
+        $this->login($login);
+        Session::changeActiveEntities('all');
+        $_SESSION['glpiactiveprofile'][Reservation::$rightname] = $rights;
+
+        $multiedit = new PluginReservationMultiEdit();
+        $this->assertFalse($multiedit->purgeMultipleItems(['resa_ids' => $others]));
+        $this->assertFalse($multiedit->purgeMultipleItems(['resa_ids' => [$own, $others[0]]]));
+        $this->assertCount(3, (new Reservation())->find(['id' => [$own, ...$others]]));
+    }
+
+    public function testUserPurgesTheirOwnReservations(): void
+    {
+        $user = getItemByTypeName('User', 'post-only', true);
+        $ids = array_map(
+            fn(string $name): int => $this->createReservation($this->createReservableComputer($name), '+1 day', '+2 days', $user)->getID(),
+            ['a', 'b'],
+        );
+
+        $this->login('post-only');
+        $_SESSION['glpiactiveprofile'][Reservation::$rightname] = ReservationItem::RESERVEANITEM;
+
+        $this->assertTrue((new PluginReservationMultiEdit())->purgeMultipleItems(['resa_ids' => $ids]));
+        $this->assertCount(0, (new Reservation())->find(['id' => $ids]));
+    }
+
+    public function testAdministratorPurgesTheReservationsOfOthers(): void
+    {
+        $user = getItemByTypeName('User', 'post-only', true);
+        $ids = array_map(
+            fn(string $name): int => $this->createReservation($this->createReservableComputer($name), '+1 day', '+2 days', $user)->getID(),
+            ['a', 'b'],
+        );
+
         $this->assertTrue((new PluginReservationMultiEdit())->purgeMultipleItems(['resa_ids' => $ids]));
         $this->assertCount(0, (new Reservation())->find(['id' => $ids]));
     }
