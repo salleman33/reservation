@@ -130,6 +130,17 @@ final class MenuTest extends ReservationTestCase
         $this->assertStringNotContainsString('reserved<', $tab);
     }
 
+    public function testCategoryCanBeNamedZero(): void
+    {
+        $this->setConfig('custom_categories', '1');
+        $this->selectPeriod('+1 hour', '+2 hours');
+        $id = $this->createReservableComputer('pc');
+        $this->setCategories('0');
+        $this->setCategoryItems('0', [$id]);
+
+        $this->assertMatchesRegularExpression('#</i>0\s*</h3>#', $this->getTab(2));
+    }
+
     public function testAvailableHardwareCanBeSelected(): void
     {
         $this->selectPeriod('+1 hour', '+2 hours');

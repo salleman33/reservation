@@ -33,7 +33,8 @@
     cursor: pointer;
 }
 
-/* ... except on its links and on its tooltip */
+/* ... except on its links, also in the comment, and on its tooltip */
+.reservation-available-text a,
 .reservation-available-link {
     position: relative;
     z-index: 1;

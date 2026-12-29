@@ -69,6 +69,11 @@ $(document).on('input', '.reservation-available-search input', function () {
    updateAvailableItems(this.closest('.reservation-available'));
 });
 
+// The browser can restore the checked items when the user comes back to the page
+$(window).on('pageshow', function () {
+   document.querySelectorAll('.reservation-available').forEach(updateAvailableItems);
+});
+
 /**
  * Apply the search, then update the "select all" checkboxes, the number of selected items and the button
  */

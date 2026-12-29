@@ -28,7 +28,8 @@
 
             <div class="reservation-available-grid">
                 {% for category in categories %}
-                    {% set name = category.name ?: __('Others') %}
+                    {# « 0 » est un nom de catégorie valide #}
+                    {% set name = category.name is same as('') ? __('Others') : category.name %}
                     <div class="card" data-reservation-category>
                         <div class="card-header py-2">
                             <input type="checkbox" class="form-check-input reservation-select-all m-0 me-3" title="{{ __('Select all') }}" aria-label="{{ __('Select all') ~ ' - ' ~ name }}">
