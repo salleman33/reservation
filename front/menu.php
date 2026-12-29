@@ -59,18 +59,22 @@ if (isset($_GET['reset'])) {
 if (isset($_POST['add_item_to_reservation'])) {
     $form_dates = PluginReservationMenu::getSelectedPeriod();
     PluginReservationMenu::saveForm();
-    PluginReservationReservation::addItemToResa(
-        PluginReservationValue::toInt($_POST['add_item'] ?? 0),
-        PluginReservationValue::toInt($_POST['add_item_to_reservation']),
-    );
+    $reservation_id = PluginReservationValue::toInt($_POST['add_item_to_reservation']);
+    if (PluginReservationReservation::canManage($reservation_id)) {
+        PluginReservationReservation::addItemToResa(PluginReservationValue::toInt($_POST['add_item'] ?? 0), $reservation_id);
+    } else {
+        Session::addMessageAfterRedirect(__s("You don't have permission to perform this action."), false, ERROR);
+    }
 }
 if (isset($_POST['switch_item_to_reservation'])) {
     $form_dates = PluginReservationMenu::getSelectedPeriod();
     PluginReservationMenu::saveForm();
-    PluginReservationReservation::switchItemToResa(
-        PluginReservationValue::toInt($_POST['switch_item'] ?? 0),
-        PluginReservationValue::toInt($_POST['switch_item_to_reservation']),
-    );
+    $reservation_id = PluginReservationValue::toInt($_POST['switch_item_to_reservation']);
+    if (PluginReservationReservation::canManage($reservation_id)) {
+        PluginReservationReservation::switchItemToResa(PluginReservationValue::toInt($_POST['switch_item'] ?? 0), $reservation_id);
+    } else {
+        Session::addMessageAfterRedirect(__s("You don't have permission to perform this action."), false, ERROR);
+    }
 }
 if (isset($_SESSION['glpi_plugin_reservation_change_in_progress'])) {
     $form_dates = PluginReservationMenu::getSelectedPeriod();

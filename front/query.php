@@ -27,11 +27,19 @@ if (isset($_GET['mailuser'])) {
     return new Response('', $success ? 200 : 500);
 }
 if (isset($_GET['checkout'])) {
-    $success = PluginReservationReservation::checkoutReservation(PluginReservationValue::toInt($_GET['checkout']));
+    $reservation_id = PluginReservationValue::toInt($_GET['checkout']);
+    if (!PluginReservationReservation::canManage($reservation_id)) {
+        return new Response('', 403);
+    }
+    $success = PluginReservationReservation::checkoutReservation($reservation_id);
     return new Response('', $success ? 200 : 500);
 }
 if (isset($_GET['checkin'])) {
-    $success = PluginReservationReservation::checkinReservation(PluginReservationValue::toInt($_GET['checkin']));
+    $reservation_id = PluginReservationValue::toInt($_GET['checkin']);
+    if (!PluginReservationReservation::canManage($reservation_id)) {
+        return new Response('', 403);
+    }
+    $success = PluginReservationReservation::checkinReservation($reservation_id);
     return new Response('', $success ? 200 : 500);
 }
 

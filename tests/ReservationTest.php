@@ -4,6 +4,8 @@ namespace GlpiPlugin\Reservation\Tests;
 
 use PluginReservationReservation;
 use Reservation;
+use ReservationItem;
+use Session;
 
 final class ReservationTest extends ReservationTestCase
 {
@@ -125,5 +127,26 @@ final class ReservationTest extends ReservationTestCase
 
         $this->assertSame($reservation->fields['end'], $this->getPluginData($reservation)['baselinedate'] ?? null);
         $this->assertNotNull($this->getPluginData($other));
+    }
+
+    public function testOnlyTheOwnerAndAdministratorsManageAReservation(): void
+    {
+        $user = getItemByTypeName('User', 'normal', true);
+        $own = $this->createReservation($this->createReservableComputer('a'), '+1 day', '+2 days', $user)->getID();
+        $other = $this->createReservation($this->createReservableComputer('b'), '+1 day', '+2 days')->getID();
+
+        // administrator
+        $this->assertTrue(PluginReservationReservation::canManage($own));
+        $this->assertTrue(PluginReservationReservation::canManage($other));
+        $this->assertFalse(PluginReservationReservation::canManage(0));
+
+        $this->login('normal');
+        Session::changeActiveEntities('all');
+        $_SESSION['glpiactiveprofile'][Reservation::$rightname] = READ | ReservationItem::RESERVEANITEM;
+        $this->assertTrue(PluginReservationReservation::canManage($own));
+        $this->assertFalse(PluginReservationReservation::canManage($other));
+
+        $this->setConfig('only_ckeckin_own', '0');
+        $this->assertTrue(PluginReservationReservation::canManage($other));
     }
 }

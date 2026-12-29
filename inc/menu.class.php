@@ -416,16 +416,13 @@ class PluginReservationMenu extends CommonGLPI
     private static function displayTabReservations(string $begin, string $end, array $listResaByUser, bool $includeFuture): void
     {
         $config = new PluginReservationConfig();
-        $only_ckeckin_own = $config->getConfigurationValue("only_ckeckin_own", 1);
 
         $users = [];
         foreach (self::filterEntitiesItems($listResaByUser) as $reservation_user => $reservations_user_list) {
             usort($reservations_user_list, function ($a, $b) {
                 return strnatcmp($a['begin'], $b['begin']);
             });
-            $can_edit = !$only_ckeckin_own
-                || Session::getLoginUserID() == $reservation_user
-                || Session::haveRight(Reservation::$rightname, DELETE);
+            $can_edit = PluginReservationReservation::canManageReservationsOf($reservation_user);
 
             $rows = [];
             foreach (self::getPeriodSizes($reservations_user_list) as $index => $period_size) {

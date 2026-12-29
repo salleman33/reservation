@@ -136,6 +136,31 @@ class PluginReservationReservation extends CommonDBTM
     }
 
     /**
+     * Check that the user can check in, check out, or add and replace the items of the reservations of a user
+     */
+    public static function canManageReservationsOf(int $users_id): bool
+    {
+        return !PluginReservationConfig::getConfigurationValue('only_ckeckin_own', 1)
+            || Session::getLoginUserID() === $users_id
+            || Session::haveRight(Reservation::$rightname, DELETE);
+    }
+
+    /**
+     * Same check as above for a single reservation, whose item must also be accessible
+     */
+    public static function canManage(int $reservation_id): bool
+    {
+        $reservation = new Reservation();
+        if (!$reservation->getFromDB($reservation_id)) {
+            return false;
+        }
+        $item = self::getReservedItem($reservation);
+        return $item !== null
+            && Session::haveAccessToEntity($item->getEntityID(), $item->isRecursive())
+            && self::canManageReservationsOf(PluginReservationValue::toInt($reservation->fields['users_id']));
+    }
+
+    /**
      * @return list<class-string<CommonDBTM>> types of the hardware that can be reserved
      */
     public static function getReservableTypes(): array

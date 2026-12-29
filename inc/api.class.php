@@ -235,6 +235,9 @@ class PluginReservationApi extends APIRest
         }
 
         $id = $reservations[0]['reservations_id'];
+        if (!PluginReservationReservation::canManageReservationsOf($reservations[0]['users_id'])) {
+            $this->messageRightError();
+        }
         try {
             $success = PluginReservationReservation::checkinReservation($id);
             $message = $success ? '' : 'error in glpi !';
@@ -265,6 +268,9 @@ class PluginReservationApi extends APIRest
         }
 
         $id = $reservations[0]['reservations_id'];
+        if (!PluginReservationReservation::canManageReservationsOf($reservations[0]['users_id'])) {
+            $this->messageRightError();
+        }
         try {
             PluginReservationReservation::checkoutReservation($id);
         } catch (Exception $e) {

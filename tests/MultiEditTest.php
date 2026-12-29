@@ -113,6 +113,24 @@ final class MultiEditTest extends ReservationTestCase
         $this->assertCount(3, (new Reservation())->find(['id' => [$own, ...$others]]));
     }
 
+    #[DataProvider('limitedRightsProvider')]
+    public function testReservationsOfOthersAreNotUpdated(string $login, int $rights): void
+    {
+        $others = $this->createReservations();
+
+        $this->login($login);
+        Session::changeActiveEntities('all');
+        $_SESSION['glpiactiveprofile'][Reservation::$rightname] = $rights;
+
+        $this->assertFalse((new PluginReservationMultiEdit())->updateMultipleItems([
+            'resa_ids' => $others,
+            'begin' => $this->date('+3 days'),
+            'end' => $this->date('+4 days'),
+            'comment' => 'changed',
+        ]));
+        $this->assertCount(0, (new Reservation())->find(['id' => $others, 'comment' => 'changed']));
+    }
+
     public function testUserPurgesTheirOwnReservations(): void
     {
         $user = getItemByTypeName('User', 'post-only', true);

@@ -27,7 +27,7 @@ Except for [Init Session](#init-session), every request needs these headers:
 The user needs the same rights on reservations as in the plugin pages:
 
 * to read: read, make a reservation, create, update or delete;
-* to checkin or checkout: create, update or delete. Read and make a reservation are enough if the access for users with these rights is enabled in the plugin configuration.
+* to checkin or checkout: create, update or delete. Read and make a reservation are enough if the access for users with these rights is enabled in the plugin configuration. By default, the reservations of other users also require the delete right: disable the option "Users can only checkin/out and edit their own reservations" of the plugin configuration to allow them.
 
 Only the items of the entities that the user can access are returned.
 

@@ -10,6 +10,18 @@ include_once(__DIR__ . '/includes.php');
 class PluginReservationMultiEdit extends CommonDBTM
 {
     /**
+     * Check that the user can update or purge a reservation: it is theirs, or they have the global right
+     *
+     * can() is not enough: it also accepts users who can only read the reservations of others.
+     */
+    private function hasRightOn(Reservation $reservation, int $right): bool
+    {
+        $is_owner = PluginReservationValue::toInt($reservation->fields['users_id']) === Session::getLoginUserID();
+        return $reservation->can($reservation->getID(), $right)
+            && ($is_owner || Session::haveRight(Reservation::$rightname, $right));
+    }
+
+    /**
      * @param array<mixed> $post
      */
     public function updateMultipleItems(array $post): bool
@@ -45,7 +57,7 @@ class PluginReservationMultiEdit extends CommonDBTM
                 return false;
             }
 
-            if (!$resa->can($resa_id, UPDATE)) {
+            if (!$this->hasRightOn($resa, UPDATE)) {
                 return false;
             }
 
@@ -122,12 +134,7 @@ class PluginReservationMultiEdit extends CommonDBTM
             }
 
             // nothing is purged if the user can't purge all the reservations
-            // can() is not enough: it also accepts users who can only read the reservations of others
-            $is_owner = PluginReservationValue::toInt($resa->fields['users_id']) === Session::getLoginUserID();
-            if (
-                !$resa->can($resa_id, PURGE)
-                || (!$is_owner && !Session::haveRight(Reservation::$rightname, PURGE))
-            ) {
+            if (!$this->hasRightOn($resa, PURGE)) {
                 return false;
             }
 
