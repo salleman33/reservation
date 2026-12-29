@@ -1,6 +1,7 @@
 # Reservation
 
 [![Continuous integration](https://github.com/salleman33/reservation/actions/workflows/continuous-integration.yml/badge.svg)](https://github.com/salleman33/reservation/actions/workflows/continuous-integration.yml)
+[![Release](https://github.com/salleman33/reservation/actions/workflows/release.yml/badge.svg)](https://github.com/salleman33/reservation/actions/workflows/release.yml)
 
 This plugin offers a different management of the material reservations :
 
