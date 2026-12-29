@@ -121,7 +121,6 @@ function getModelFromItem($item)
 
 class PluginReservationMenu extends CommonGLPI
 {
-    
     public static function getTypeName($nb = 0)
     {
         return PluginReservationReservation::getTypeName($nb);
@@ -253,8 +252,8 @@ class PluginReservationMenu extends CommonGLPI
             'AND' => [
                 'end' => ['>', $begin],
                 'begin' => ['<', $end],
-                'users_id' => $user_id
-            ]
+                'users_id' => $user_id,
+            ],
         ];
         $list = PluginReservationReservation::getAllReservations($filters);
         $ReservationsOfUser = self::arrayGroupBy($list, 'users_id');
@@ -281,8 +280,8 @@ class PluginReservationMenu extends CommonGLPI
         $filters = [
             'AND' => [
                 'end' => ['>', $begin],
-                'begin' => ['<', $end]
-            ]
+                'begin' => ['<', $end],
+            ],
         ];
         $list = PluginReservationReservation::getAllReservations($filters);
         $ReservationsByUser = self::arrayGroupBy($list, 'users_id');

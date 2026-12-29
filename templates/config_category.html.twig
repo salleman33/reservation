@@ -23,18 +23,8 @@
 {% set size = max(10, min(25, available_items|length + selected_items|length)) %}
 
 <form id="formPluginReservationConfigs" class="reservation-config" method="post" action="{{ form_url }}">
-    <script>
-        $('#formPluginReservationConfigs').submit(function() {
-            const select = document.getElementById('select_selectedItems');
-            const selected = Array.from(select.options, (option) => Number(option.value));
-            const removed = JSON.parse(select.dataset.initialItems).filter((id) => !selected.includes(id));
-            // a single field, so that the server never gets a part of the changes only
-            this.elements.categoryItems.value = JSON.stringify({selected, removed});
-            return true;
-        });
-    </script>
     <input type="hidden" name="configCategoryItems" value="{{ category }}">
-    {# rempli à l'envoi du formulaire : matériels de la catégorie, dans l'ordre, et matériels retirés #}
+    {# rempli à l'envoi du formulaire par tools.js : matériels de la catégorie, dans l'ordre, et matériels retirés #}
     <input type="hidden" name="categoryItems">
 
     <div class="card">

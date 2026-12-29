@@ -1,6 +1,7 @@
 <?php
 
 use Glpi\Application\View\TemplateRenderer;
+use Glpi\Exception\Http\NotFoundHttpException;
 
 // Check if the user is allowed to go here
 $config = new PluginReservationConfig();
@@ -22,7 +23,7 @@ if (Session::getCurrentInterface() == "helpdesk") {
 // Check if plugin is activated...
 $plugin = new Plugin();
 if (!$plugin->isInstalled('reservation') || !$plugin->isActivated('reservation')) {
-    return Html::displayNotFoundError();
+    throw new NotFoundHttpException();
 }
 
 global $CFG_GLPI;
@@ -58,7 +59,7 @@ if (isset($_POST['date_begin'])) {
 if (isset($_GET['date_begin'])) {
     if ($date = Datetime::createFromFormat("Y-m-d H:i:s", $_GET['date_begin'])) {
         $form_dates["begin"] = $date->format("Y-m-d H:i:s");
-    }    
+    }
 }
 if (isset($_POST['date_end'])) {
     if ($date = Datetime::createFromFormat("Y-m-d H:i:s", $_POST['date_end'])) {
@@ -69,7 +70,7 @@ if (isset($_POST['date_end'])) {
 if (isset($_GET['date_end'])) {
     if ($date = Datetime::createFromFormat("Y-m-d H:i:s", $_GET['date_end'])) {
         $form_dates["end"] = $date->format("Y-m-d H:i:s");
-    }  
+    }
 }
 if (isset($_POST['nextday']) || isset($_GET['nextday'])) {
     $form_dates = $_SESSION['glpi_plugin_reservation_form_dates'];

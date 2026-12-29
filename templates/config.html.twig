@@ -32,8 +32,7 @@
                     {{ macros.select('extension_time', config.extension_time,
                         [{value: 'default', label: __('Default', 'reservation')}]|merge(hours),
                         __('Duration added (in hour) to reservations expiring and not checkout', 'reservation'),
-                        __('By defaut, use value of <b>step for the hours</b> defined in <I>General Setup > Assistance</I>', 'reservation')
-                    ) }}
+                        __('By defaut, use value of <b>step for the hours</b> defined in <I>General Setup > Assistance</I>', 'reservation')) }}
                     {{ macros.select('mode_auto', config.mode_auto ? 1 : 0, [
                         {value: 1, label: __('Automatic', 'reservation')},
                         {value: 0, label: __('Manual', 'reservation')}

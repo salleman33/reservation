@@ -231,8 +231,7 @@ class PluginReservationTask extends CommonDBTM
                         $query = "UPDATE `glpi_reservations`
                         SET `begin` = '" . $end . "'
                         WHERE `id`='" . $conflict_reservation->fields["id"] . "'";
-                        $DB->doQuery($query) or
-                        die("error on 'update' into checkReservations conflict to delay start of a reservation : " . $DB->error());
+                        $DB->doQuery($query);
                         $task->log(sprintf(__('Delaying reservation %1$s on item %2$s', 'reservation'), $conflict_reservation->fields['id'], $item->fields['name']));
                         break;
                 }

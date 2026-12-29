@@ -48,4 +48,38 @@ Use the notification events :
 
 **For automatic actions, consider increasing the limit number of actions that can be run at the same time (default is 2).**
 
+## Development
+
+PHPStan, PHPUnit and TwigCS come from GLPI: the plugin must be in the `plugins/reservation` folder of the GLPI **sources**, not of a release archive, whose development tools have been removed. PHP 8.3 or later, Composer, Node.js 24.11 or later, gettext and a MySQL or MariaDB server are required.
+
+```bash
+git clone --depth 1 -b 12.0.3 https://github.com/glpi-project/glpi.git
+cd glpi
+php bin/console dependencies install
+php bin/console tools:locales:compile
+git clone https://github.com/salleman33/reservation.git plugins/reservation
+composer install -d plugins/reservation
+
+# database used only by the tests
+php bin/console database:install --env=testing --db-host=127.0.0.1 --db-name=glpi_test --db-user=glpi --db-password=glpi
+php bin/console plugin:install --env=testing --username=glpi reservation
+php bin/console plugin:activate --env=testing reservation
+```
+
+Then, in `plugins/reservation`:
+
+| Command | |
+|---|---|
+| `composer lint` | PHP syntax |
+| `composer test-lint` | coding style with PHP_CodeSniffer, `composer clean` fixes it |
+| `composer phpcs-check` | coding style with PHP-CS-Fixer, `composer phpcs-fix` fixes it |
+| `composer test-twig` | coding style of the templates |
+| `composer test-stan` | static analysis with PHPStan |
+| `composer test-unit` | unit tests of the `tests` folder |
+| `composer test` | `test-lint`, `test-stan` and `test-unit` |
+
+`phpstan-baseline.neon` lists the errors that existed when PHPStan was added: only new errors are reported. After fixing some of them, update it with `../../vendor/bin/phpstan analyze --memory-limit=2G --generate-baseline`.
+
+GitHub runs the same checks on each pull request, see `.github/workflows/continuous-integration.yml`.
+
  [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)

@@ -1,4 +1,5 @@
 <?php
+
 use Glpi\DBAL\QueryExpression;
 
 if (!defined('GLPI_ROOT')) {

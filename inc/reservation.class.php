@@ -1,7 +1,7 @@
 <?php
 
-use Glpi\Event;
 use Glpi\DBAL\QueryExpression;
+use Glpi\Event;
 
 if (!defined('GLPI_ROOT')) {
     die("Sorry. You can't access directly to this file");
@@ -60,15 +60,15 @@ class PluginReservationReservation extends CommonDBTM
 
         $criteria = [
             'FROM'   => [
-                $reservation_table
+                $reservation_table,
             ],
             'INNER JOIN' => [
                 $plugin_table => [
                     'ON' => [
                         $plugin_table => "reservations_id",
-                        $reservation_table => "id"   
-                    ]
-                ]
+                        $reservation_table => "id",
+                    ],
+                ],
             ],
         ];
         foreach ($filters as $filter) {

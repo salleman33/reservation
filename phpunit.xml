@@ -1,0 +1,21 @@
+<phpunit
+    bootstrap="tests/bootstrap.php"
+    colors="true"
+    testdox="true"
+    cacheDirectory=".phpunit.cache"
+>
+    <source>
+        <include>
+            <directory>front</directory>
+            <directory>inc</directory>
+            <file>hook.php</file>
+            <file>setup.php</file>
+        </include>
+    </source>
+
+    <testsuites>
+        <testsuite name="Tests">
+            <directory suffix="Test.php">tests</directory>
+        </testsuite>
+    </testsuites>
+</phpunit>

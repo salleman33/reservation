@@ -15,6 +15,20 @@ $(document).on('change', '[data-reservation-toggle]', function () {
    document.getElementById(this.dataset.reservationToggle).classList.toggle('d-none', !visible);
 });
 
+// Fill the hidden field of the form which assigns the items to a category
+$(document).on('submit', '#formPluginReservationConfigs', function () {
+   const field = this.elements.categoryItems;
+   if (!field) {
+      // main configuration page
+      return;
+   }
+   const select = document.getElementById('select_selectedItems');
+   const selected = Array.from(select.options, (option) => Number(option.value));
+   const removed = JSON.parse(select.dataset.initialItems).filter((id) => !selected.includes(id));
+   // a single field, so that the server never gets a part of the changes only
+   field.value = JSON.stringify({selected, removed});
+});
+
 function createCategoryEnter(event) {
    if (event.key === 'Enter') {
       // do not submit the form
