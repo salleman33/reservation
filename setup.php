@@ -7,7 +7,7 @@ use function Safe\define;
 
 define('PLUGIN_RESERVATION_GLPI_MIN_VERSION', '12.0.0');
 define('PLUGIN_RESERVATION_GLPI_MAX_VERSION', '12.0.99');
-define('PLUGIN_RESERVATION_VERSION', '3.5.1');
+define('PLUGIN_RESERVATION_VERSION', '3.5.2');
 
 /**
  * Called by GLPI before the session is started

@@ -65,7 +65,7 @@ Es bringt auch einige vereinfachte Aktionen auf Buchungen wie :
     </authors>
     <versions>
         <version>
-            <num>3.5.1</num>
+            <num>3.5.2</num>
             <compatibility>12</compatibility>
         </version>
         <version>
@@ -92,17 +92,6 @@ Es bringt auch einige vereinfachte Aktionen auf Buchungen wie :
             <num>2.5.0</num>
             <compatibility>10</compatibility>
         </version>
-        <version>
-            <num>2.4.4</num>
-            <compatibility>10</compatibility>
-        </version>
-        <version>
-            <num>2.4.2</num>
-            <compatibility>10</compatibility>
-        </version>
-        <version>
-            <num>2.4.1</num>
-            <compatibility>10</compatibility>
         </version>
     </versions>
     <langs>
