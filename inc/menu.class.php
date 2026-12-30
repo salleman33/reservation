@@ -426,14 +426,17 @@ class PluginReservationMenu extends CommonGLPI
             $can_edit = PluginReservationReservation::canManageReservationsOf($reservation_user);
 
             $rows = [];
+            $shared = [];
             foreach (self::getPeriodSizes($reservations_user_list) as $index => $period_size) {
-                $rows[] = self::getReservationRow(
-                    $reservations_user_list[$index],
-                    array_slice($reservations_user_list, $index, $period_size),
-                    $can_edit,
-                    $begin,
-                    $end,
-                );
+                $period = array_slice($reservations_user_list, $index, $period_size);
+                if ($period !== []) {
+                    // the expected return dates differ when late reservations have been extended until the same date
+                    $shared = [
+                        'same_end' => count(array_unique(array_column($period, 'baselinedate'))) === 1,
+                        'same_comment' => count(array_unique(array_column($period, 'comment'))) === 1,
+                    ];
+                }
+                $rows[] = self::getReservationRow($reservations_user_list[$index], $period, $can_edit, $begin, $end) + $shared;
             }
 
             $users[] = [

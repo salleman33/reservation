@@ -133,12 +133,20 @@
                                     {% endif %}
                                 </td>
 
-                                {# dates, comment and moves: one cell for consecutive reservations on the same period #}
+                                {# one cell for consecutive reservations on the same period, unless they have different values #}
+                                {% set end_rows = reservation.same_end ? reservation.period_size : 1 %}
+                                {% set comment_rows = reservation.same_comment ? reservation.period_size : 1 %}
                                 {% if reservation.first_of_period %}
                                     <td rowspan="{{ reservation.period_size }}">{{ _self.datetime(reservation.begin) }}</td>
-                                    <td rowspan="{{ reservation.period_size }}">{{ _self.datetime(reservation.end) }}</td>
-                                    <td rowspan="{{ reservation.period_size }}" class="reservation-comment text-secondary text-break">{{ reservation.comment|safe_html }}</td>
-                                    <td rowspan="{{ reservation.period_size }}">
+                                {% endif %}
+                                {% if end_rows > 0 %}
+                                    <td rowspan="{{ end_rows }}">{{ _self.datetime(reservation.end) }}</td>
+                                {% endif %}
+                                {% if comment_rows > 0 %}
+                                    <td rowspan="{{ comment_rows }}" class="reservation-comment text-secondary text-break">{{ reservation.comment|safe_html }}</td>
+                                {% endif %}
+                                {% if end_rows > 0 %}
+                                    <td rowspan="{{ end_rows }}">
                                         <div class="d-flex flex-column align-items-start gap-1">
                                             {% if reservation.is_leaving %}
                                                 {{ _self.move('ti ti-arrow-up-right', 'orange', __('Departure', 'reservation')) }}

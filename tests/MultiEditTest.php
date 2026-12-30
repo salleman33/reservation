@@ -67,6 +67,33 @@ final class MultiEditTest extends ReservationTestCase
         }
     }
 
+    public function testDifferentCommentsAreKeptUnlessReplaced(): void
+    {
+        $ids = $this->createReservations();
+        $this->assertStringNotContainsString('replace_comments', (string) $this->showForm(...$ids));
+
+        $comments = array_combine($ids, ['first comment', '']);
+        foreach ($comments as $id => $comment) {
+            $reservation = new Reservation();
+            $this->assertTrue($reservation->getFromDB($id));
+            $this->assertTrue($reservation->update(['id' => $id, 'comment' => $comment]));
+        }
+        $this->assertStringContainsString('name="replace_comments" value="0"', (string) $this->showForm(...$ids));
+
+        $input = ['resa_ids' => $ids, 'begin' => $this->date('+3 days'), 'end' => $this->date('+4 days'), 'comment' => 'new'];
+        $getSaved = fn(string $field): array => array_map(
+            fn(int $id): mixed => Reservation::getById($id)->fields[$field] ?? null,
+            array_combine($ids, $ids),
+        );
+
+        $this->assertTrue((new PluginReservationMultiEdit())->updateMultipleItems($input + ['replace_comments' => '0']));
+        $this->assertSame($comments, $getSaved('comment'));
+        $this->assertSame(array_fill_keys($ids, $input['begin']), $getSaved('begin'));
+
+        $this->assertTrue((new PluginReservationMultiEdit())->updateMultipleItems($input + ['replace_comments' => '1']));
+        $this->assertSame(array_fill_keys($ids, 'new'), $getSaved('comment'));
+    }
+
     /**
      * The end is before the begin: nothing is saved
      */

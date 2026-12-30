@@ -3,12 +3,14 @@
  #
  # form_url          : cible du formulaire
  # reservation_ids   : identifiants des réservations
- # items             : liste de {type, name, icon}
+ # items             : liste de {type, name, icon, comment}
  # users_id          : identifiant de l'utilisateur
  # user_name         : nom de l'utilisateur
  # begin, end        : période commune
  # duration          : durée présélectionnée en secondes (0 pour saisir une date de fin)
  # comment           : commentaire, peut contenir du HTML
+ # same_comment      : bool, faux si les réservations ont des commentaires différents : ils sont alors conservés,
+ #                     sauf si l'utilisateur demande à les remplacer
  # can_purge         : bool
  # can_update        : bool
  #}
@@ -68,12 +70,26 @@
             {% endset %}
             {{ fields.field('resa[_duration]', duration_field, __('Duration'), options|merge({id: 'dropdown_resa__duration_' ~ rand})) }}
 
-            {{ fields.textareaField('comment', comment, __('Comments'), options|merge({
-                field_class: 'col-12',
-                enable_richtext: true,
-                enable_images: false,
-                rows: 8
-            })) }}
+            {% if not same_comment %}
+                <div class="col-12">
+                    <div class="form-label">{{ __('Comments') }}</div>
+                    <dl class="mb-3">
+                        {% for item in items %}
+                            <dt>{{ item.name }}</dt>
+                            <dd class="reservation-comment text-secondary text-break">{{ item.comment is same as('') ? '-' : item.comment|safe_html }}</dd>
+                        {% endfor %}
+                    </dl>
+                    {{ macros.switch('replace_comments', false, __('Replace all these comments with a single one', 'reservation'), 'reservation_new_comment', 'mb-0') }}
+                </div>
+            {% endif %}
+            <div id="reservation_new_comment" class="col-12{{ same_comment ? '' : ' d-none' }}">
+                {{ fields.textareaField('comment', comment, __('Comments'), options|merge({
+                    field_class: 'col-12',
+                    enable_richtext: true,
+                    enable_images: false,
+                    rows: 8
+                })) }}
+            </div>
         </div>
     </div>
 

@@ -65,6 +65,28 @@ final class MenuTest extends ReservationTestCase
         $this->assertStringContainsString('<td class="showIfMultiEditEnabled" rowspan="2">', $this->getTab(1));
     }
 
+    public function testGroupShowsDifferentCommentsAndReturnDates(): void
+    {
+        global $DB;
+
+        $this->selectPeriod('now', '+1 day');
+        $first = $this->createReservation($this->createReservableComputer('a'), '+1 hour', '+2 hours');
+        $second = $this->createReservation($this->createReservableComputer('b'), '+1 hour', '+2 hours');
+        $this->assertStringContainsString('<td rowspan="2" class="reservation-comment', $this->getTab(1));
+
+        $this->assertTrue($first->update(['id' => $first->getID(), 'comment' => 'first comment']));
+        $this->assertTrue($second->update(['id' => $second->getID(), 'comment' => 'second comment']));
+        // a late reservation extended until the end of the other one
+        $DB->update('glpi_plugin_reservation_reservations', ['baselinedate' => '2020-02-03 04:05:00'], ['reservations_id' => $second->getID()]);
+
+        $tab = $this->getTab(1);
+        $this->assertStringContainsString('first comment', $tab);
+        $this->assertStringContainsString('second comment', $tab);
+        $this->assertStringContainsString('04:05', $tab);
+        // still a group
+        $this->assertStringContainsString('<td class="showIfMultiEditEnabled" rowspan="2">', $tab);
+    }
+
     public function testStateAndActionsOfTheReservations(): void
     {
         $this->setConfig('checkin', '1');

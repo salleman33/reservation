@@ -505,3 +505,7 @@ msgstr ""
 #: templates/dates_forms.html.twig
 msgid "Next day"
 msgstr ""
+
+#: templates/multiedit.html.twig
+msgid "Replace all these comments with a single one"
+msgstr ""
