@@ -47,6 +47,9 @@ class PluginReservationMultiEdit extends CommonDBTM
             return false;
         }
 
+        // sent by the form when the reservations have different comments
+        $keep_comments = isset($post['replace_comments']) && !$post['replace_comments'];
+
         $reservations = [];
         $inputForUpdate = [];
 
@@ -81,8 +84,7 @@ class PluginReservationMultiEdit extends CommonDBTM
                     'id'        => $resa_id,
                     'begin'     => $inputForUpdate["begin"],
                     'end'       => $inputForUpdate["end"],
-                    'comment'   => $inputForUpdate["comment"],
-                ],
+                ] + ($keep_comments ? [] : ['comment' => $inputForUpdate["comment"]]),
             ) && $updateSuccessful;
         }
 
@@ -189,7 +191,7 @@ class PluginReservationMultiEdit extends CommonDBTM
         $confirmedSameUser = null;
         $confirmedSameBegin = '';
         $confirmedSameEnd = '';
-        $mixedComment = '';
+        $comments = [];
 
         $ids = [];
         $reservationitems_ids = [];
@@ -217,13 +219,9 @@ class PluginReservationMultiEdit extends CommonDBTM
                 return false;
             }
 
-            // pick one comment
-            if ($mixedComment === '') {
-                $mixedComment = PluginReservationValue::toString($resa->fields['comment']);
-            }
-
             $ids[] = $resa_id;
             $itemid = PluginReservationValue::toInt($resa->fields['reservationitems_id']);
+            $comments[$itemid] = PluginReservationValue::toString($resa->fields['comment']);
             $reservationitems_ids[$itemid] = $itemid;
         }
 
@@ -246,7 +244,7 @@ class PluginReservationMultiEdit extends CommonDBTM
                 }
             }
 
-            $items[] = ['type' => $type, 'name' => $name, 'icon' => $icon];
+            $items[] = ['type' => $type, 'name' => $name, 'icon' => $icon, 'comment' => $comments[$itemID]];
         }
 
         $step = max(1, PluginReservationValue::toInt($CFG_GLPI['time_step'])) * MINUTE_TIMESTAMP;
@@ -263,7 +261,9 @@ class PluginReservationMultiEdit extends CommonDBTM
             'begin' => $confirmedSameBegin,
             'end' => $confirmedSameEnd,
             'duration' => $default_delay,
-            'comment' => $mixedComment,
+            // the first comment which is not empty
+            'comment' => array_values(array_filter($comments, fn(string $comment): bool => $comment !== ''))[0] ?? '',
+            'same_comment' => count(array_unique($comments)) === 1,
             'can_purge' => $is_owner || Session::haveRight(Reservation::$rightname, PURGE),
             'can_update' => $is_owner || Session::haveRight(Reservation::$rightname, UPDATE),
         ]);
