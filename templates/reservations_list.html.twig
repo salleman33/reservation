@@ -50,12 +50,14 @@
 
 {# Date d'acquittement, ou bouton pour acquitter #}
 {% macro acknowledgement(action, id, date, can_edit, title) %}
+    {# mêmes couleurs et icônes que les étiquettes de la colonne « Mouvements » #}
+    {% set is_departure = action == 'checkin' %}
     <td data-reservation-cell="{{ action }}-{{ id }}">
         {% if date is not null %}
             <span class="text-secondary">{{ _self.datetime(date) }}<i class="ti ti-check text-success" aria-hidden="true"></i></span>
         {% elseif can_edit %}
-            <button type="button" class="btn btn-sm btn-outline-success text-nowrap" data-reservation-action="{{ action }}" data-reservation-id="{{ id }}" data-reservation-done="{{ __('Acknowledged', 'reservation') }}" title="{{ title }}">
-                <i class="ti ti-check me-1" aria-hidden="true"></i>{{ __('Acknowledge', 'reservation') }}
+            <button type="button" class="btn btn-sm btn-outline-{{ is_departure ? 'orange' : 'green' }} text-nowrap" data-reservation-action="{{ action }}" data-reservation-id="{{ id }}" data-reservation-done="{{ __('Acknowledged', 'reservation') }}" title="{{ title }}">
+                <i class="ti {{ is_departure ? 'ti-arrow-up-right' : 'ti-arrow-down-left' }} me-1" aria-hidden="true"></i>{{ __('Acknowledge', 'reservation') }}
             </button>
         {% endif %}
     </td>
